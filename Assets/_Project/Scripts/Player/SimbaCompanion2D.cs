@@ -51,7 +51,7 @@ namespace Arixu.Player
 
             if (sr != null && Mathf.Abs(deltaX) > 0.004f)
             {
-                sr.flipX = deltaX > 0f;
+                sr.flipX = deltaX < 0f;
             }
         }
 
