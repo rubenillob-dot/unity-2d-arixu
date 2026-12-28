@@ -45,5 +45,6 @@ namespace Arixu.Core
         public const string PrefMasterVolume = "Arixu_MasterVolume";
         public const string PrefIsMuted = "Arixu_IsMuted";
         public const string PrefSelectedWeapon = "Arixu_SelectedWeapon";
+        public const string PrefSelectedSkin = "Arixu_SelectedSkin";
     }
 }

@@ -160,6 +160,31 @@ namespace Arixu.EditorTools
             registry.appIcon = ResolveSlot("Icono App Android", incomingPaths, "PH_App_Icon.png",
                 new[] { "app_icon", "icono_app", "icon_android", "appicon" }, report);
 
+            registry.logoArixu = ResolveSlot("Logo Oficial Arixu", incomingPaths, "PH_App_Icon.png",
+                new[] { "logo_arixu", "logo", "emblema" }, report);
+
+            // Estilos / Vestimentas de ImArixu (Idle + Walk1/Walk2 + Jump + Crouch)
+            registry.skinPadelIdle = ResolveSlot("Estilo 1 Mono Padel (Idle)", incomingPaths, "PH_Player_ImArixu.png",
+                new[] { "skin_padel_idle", "padel_idle", "arixu" }, report);
+            registry.skinPadelWalk1 = ResolveOptionalIncoming(incomingPaths, new[] { "skin_padel_walk1", "padel_walk1" }, registry.skinPadelIdle);
+            registry.skinPadelWalk2 = ResolveOptionalIncoming(incomingPaths, new[] { "skin_padel_walk2", "padel_walk2" }, registry.skinPadelIdle);
+            registry.skinPadelJump = ResolveOptionalIncoming(incomingPaths, new[] { "skin_padel_jump", "padel_jump" }, registry.skinPadelIdle);
+            registry.skinPadelCrouch = ResolveOptionalIncoming(incomingPaths, new[] { "skin_padel_crouch", "padel_crouch" }, null);
+
+            registry.skinGymRosaIdle = ResolveSlot("Estilo 2 Gym Rosa (Idle)", incomingPaths, "PH_Player_ImArixu.png",
+                new[] { "skin_gymrosa_idle", "gymrosa_idle", "gym_rosa" }, report);
+            registry.skinGymRosaWalk1 = ResolveOptionalIncoming(incomingPaths, new[] { "skin_gymrosa_walk1", "gymrosa_walk1" }, registry.skinGymRosaIdle);
+            registry.skinGymRosaWalk2 = ResolveOptionalIncoming(incomingPaths, new[] { "skin_gymrosa_walk2", "gymrosa_walk2" }, registry.skinGymRosaIdle);
+            registry.skinGymRosaJump = ResolveOptionalIncoming(incomingPaths, new[] { "skin_gymrosa_jump", "gymrosa_jump" }, registry.skinGymRosaIdle);
+            registry.skinGymRosaCrouch = ResolveOptionalIncoming(incomingPaths, new[] { "skin_gymrosa_crouch", "gymrosa_crouch" }, null);
+
+            registry.skinGymNegroIdle = ResolveSlot("Estilo 3 Gym Negro (Idle)", incomingPaths, "PH_Player_ImArixu.png",
+                new[] { "skin_gymnegro_idle", "gymnegro_idle", "gym_negro" }, report);
+            registry.skinGymNegroWalk1 = ResolveOptionalIncoming(incomingPaths, new[] { "skin_gymnegro_walk1", "gymnegro_walk1" }, registry.skinGymNegroIdle);
+            registry.skinGymNegroWalk2 = ResolveOptionalIncoming(incomingPaths, new[] { "skin_gymnegro_walk2", "gymnegro_walk2" }, registry.skinGymNegroIdle);
+            registry.skinGymNegroJump = ResolveOptionalIncoming(incomingPaths, new[] { "skin_gymnegro_jump", "gymnegro_jump" }, registry.skinGymNegroIdle);
+            registry.skinGymNegroCrouch = ResolveOptionalIncoming(incomingPaths, new[] { "skin_gymnegro_crouch", "gymnegro_crouch" }, null);
+
             EditorUtility.SetDirty(registry);
 
             // 4. Actualizar sprites en prefabs y niveles ya existentes sin romper referencias
@@ -198,6 +223,17 @@ namespace Arixu.EditorTools
             Sprite placeholderSprite = AssetDatabase.LoadAssetAtPath<Sprite>(placeholderPath);
             report.AppendLine($"  - {slotLabel}: [PLACEHOLDER] {placeholderPath}");
             return placeholderSprite;
+        }
+
+        private static Sprite ResolveOptionalIncoming(List<string> incomingPaths, string[] keywords, Sprite fallback)
+        {
+            string matchedPath = FindBestIncomingMatch(incomingPaths, keywords, null);
+            if (!string.IsNullOrEmpty(matchedPath))
+            {
+                Sprite s = AssetDatabase.LoadAssetAtPath<Sprite>(matchedPath);
+                if (s != null) return s;
+            }
+            return fallback;
         }
 
         private static string FindBestIncomingMatch(List<string> paths, string[] keywords, string[] excludeKeywords)

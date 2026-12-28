@@ -13,10 +13,13 @@ namespace Arixu.Player
 
         private bool leftHeld;
         private bool rightHeld;
+        private bool crouchHeld;
         private bool jumpDownQueued;
         private bool jumpUpQueued;
         private bool attackDownQueued;
         private bool cycleWeaponDownQueued;
+
+        public bool IsCrouchHeld => crouchHeld;
 
         public float HorizontalAxis
         {
@@ -67,6 +70,11 @@ namespace Arixu.Player
         public void SetRightHeld(bool held)
         {
             rightHeld = held;
+        }
+
+        public void SetCrouchHeld(bool held)
+        {
+            crouchHeld = held;
         }
 
         public void TriggerJumpDown()
@@ -121,6 +129,7 @@ namespace Arixu.Player
         {
             leftHeld = false;
             rightHeld = false;
+            crouchHeld = false;
             jumpDownQueued = false;
             jumpUpQueued = false;
             attackDownQueued = false;

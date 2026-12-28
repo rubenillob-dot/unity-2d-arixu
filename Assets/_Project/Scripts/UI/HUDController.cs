@@ -3,6 +3,7 @@ using UnityEngine;
 using UnityEngine.UI;
 using Arixu.Core;
 using Arixu.Data;
+using Arixu.Player;
 
 namespace Arixu.UI
 {
@@ -45,6 +46,8 @@ namespace Arixu.UI
         [Header("Panel: Pausa y Ajustes")]
         [SerializeField] private GameObject pausePanel;
         [SerializeField] private Button resumeButton;
+        [SerializeField] private Button pauseChangeSkinButton;
+        [SerializeField] private Text pauseSkinButtonLabel;
         [SerializeField] private Button pauseSettingsButton;
         [SerializeField] private Button pauseRetryButton;
         [SerializeField] private Button pauseMenuButton;
@@ -115,6 +118,12 @@ namespace Arixu.UI
                 pauseSettingsButton.onClick.AddListener(OnPauseSettingsClicked);
             }
 
+            if (pauseChangeSkinButton != null)
+            {
+                pauseChangeSkinButton.onClick.RemoveAllListeners();
+                pauseChangeSkinButton.onClick.AddListener(OnPauseChangeSkinClicked);
+            }
+
             if (pauseRetryButton != null)
             {
                 pauseRetryButton.onClick.RemoveAllListeners();
@@ -155,6 +164,7 @@ namespace Arixu.UI
             gm.OnBossHealthChanged += UpdateBossBar;
             gm.OnBossDefeated += HideBossBar;
             gm.OnActiveWeaponChanged += UpdateActiveWeaponUI;
+            gm.OnSkinChanged += UpdateActiveSkinLabel;
             gm.OnPauseChanged += UpdatePausePanel;
             gm.OnGameOver += ShowGameOverFallbackPanel;
             gm.OnAttackCooldownChanged += UpdateBanCooldownUI;
@@ -176,6 +186,7 @@ namespace Arixu.UI
             gm.OnBossHealthChanged -= UpdateBossBar;
             gm.OnBossDefeated -= HideBossBar;
             gm.OnActiveWeaponChanged -= UpdateActiveWeaponUI;
+            gm.OnSkinChanged -= UpdateActiveSkinLabel;
             gm.OnPauseChanged -= UpdatePausePanel;
             gm.OnGameOver -= ShowGameOverFallbackPanel;
             gm.OnAttackCooldownChanged -= UpdateBanCooldownUI;
@@ -354,6 +365,24 @@ namespace Arixu.UI
         private void OnPauseSettingsClicked()
         {
             settingsMenu?.Open();
+        }
+
+        private void OnPauseChangeSkinClicked()
+        {
+#if UNITY_6000_0_OR_NEWER
+            PlayerAnimator2D anim = FindFirstObjectByType<PlayerAnimator2D>();
+#else
+            PlayerAnimator2D anim = FindObjectOfType<PlayerAnimator2D>();
+#endif
+            anim?.CycleSkin(1);
+        }
+
+        private void UpdateActiveSkinLabel(CharacterSkinConfig skin)
+        {
+            if (pauseSkinButtonLabel != null && skin != null)
+            {
+                pauseSkinButtonLabel.text = $"ESTILO: {skin.displayName.ToUpperInvariant()}";
+            }
         }
 
         private void ShowGameOverFallbackPanel()

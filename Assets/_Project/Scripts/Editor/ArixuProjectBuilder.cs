@@ -26,6 +26,7 @@ namespace Arixu.EditorTools
         private const string LevelsFolder = "Assets/_Project/ScriptableObjects/Levels";
         private const string WeaponsFolder = "Assets/_Project/ScriptableObjects/Weapons";
         private const string BossesFolder = "Assets/_Project/ScriptableObjects/Bosses";
+        private const string SkinsFolder = "Assets/_Project/ScriptableObjects/Skins";
 
         private struct PrefabBundle
         {
@@ -48,6 +49,7 @@ namespace Arixu.EditorTools
             EnsureFolderExists(LevelsFolder);
             EnsureFolderExists(WeaponsFolder);
             EnsureFolderExists(BossesFolder);
+            EnsureFolderExists(SkinsFolder);
 
             ConfigurePlayerSettings();
             ArixuAndroidBuildTools.ConfigureAndroidSettings();
@@ -55,16 +57,17 @@ namespace Arixu.EditorTools
             ConfigurePhysics2DMatrix();
 
             ArtAssetRegistry art = ArixuIncomingArtImporter.SyncIncomingArt(false);
+            List<CharacterSkinConfig> skins = BuildOrUpdateSkinConfigs(art);
             List<WeaponConfig> weapons = BuildOrUpdateWeaponConfigs(art);
             List<BossConfig> bosses = BuildOrUpdateBossConfigs(art);
             List<LevelConfig> levels = BuildOrUpdateLevelConfigs(art, bosses);
-            PrefabBundle prefabs = BuildOrUpdatePrefabs(art, weapons);
+            PrefabBundle prefabs = BuildOrUpdatePrefabs(art, weapons, skins);
 
             string mainMenuPath = $"{ScenesFolder}/{GameTagsAndLayers.SceneMainMenu}.unity";
             string gameScenePath = $"{ScenesFolder}/{GameTagsAndLayers.SceneGame}.unity";
             string gameOverPath = $"{ScenesFolder}/{GameTagsAndLayers.SceneGameOver}.unity";
 
-            BuildMainMenuScene(mainMenuPath, art, levels);
+            BuildMainMenuScene(mainMenuPath, art, levels, skins);
             BuildGameOverScene(gameOverPath, art);
             BuildGameScene(gameScenePath, art, levels, prefabs);
 
@@ -74,7 +77,7 @@ namespace Arixu.EditorTools
             AssetDatabase.Refresh();
 
             EditorSceneManager.OpenScene(gameScenePath, OpenSceneMode.Single);
-            Debug.Log("[Arixu Builder] ¡Proyecto base generado con éxito! Armas de gimnasio/pádel, billetes estilo GTA VI, 4 jefes parodia, Ajustes y escenas listos.");
+            Debug.Log("[Arixu Builder] ¡Proyecto base generado con éxito! Logo oficial, 3 estilos/vestimentas animados, agacharse, armas de gimnasio, billetes y 4 jefes listos.");
         }
 
         [MenuItem("Tools/Arixu/3. Rebuild GameScene Only", false, 30)]
@@ -82,14 +85,16 @@ namespace Arixu.EditorTools
         {
             EnsureFolderExists(WeaponsFolder);
             EnsureFolderExists(BossesFolder);
+            EnsureFolderExists(SkinsFolder);
             EnsureTagsAndLayers();
             ConfigurePhysics2DMatrix();
 
             ArtAssetRegistry art = ArixuIncomingArtImporter.SyncIncomingArt(false);
+            List<CharacterSkinConfig> skins = BuildOrUpdateSkinConfigs(art);
             List<WeaponConfig> weapons = BuildOrUpdateWeaponConfigs(art);
             List<BossConfig> bosses = BuildOrUpdateBossConfigs(art);
             List<LevelConfig> levels = BuildOrUpdateLevelConfigs(art, bosses);
-            PrefabBundle prefabs = BuildOrUpdatePrefabs(art, weapons);
+            PrefabBundle prefabs = BuildOrUpdatePrefabs(art, weapons, skins);
 
             string gameScenePath = $"{ScenesFolder}/{GameTagsAndLayers.SceneGame}.unity";
             BuildGameScene(gameScenePath, art, levels, prefabs);
@@ -207,6 +212,55 @@ namespace Arixu.EditorTools
             {
                 Physics2D.IgnoreLayerCollision(layerA, layerB, true);
             }
+        }
+
+        private static List<CharacterSkinConfig> BuildOrUpdateSkinConfigs(ArtAssetRegistry art)
+        {
+            return new List<CharacterSkinConfig>
+            {
+                CreateOrUpdateSkin($"{SkinsFolder}/Skin_01_MonoPadel.asset",
+                    "mono_padel", "Mono Pádel", 0,
+                    art.skinPadelIdle,
+                    new[] { art.skinPadelWalk1, art.skinPadelWalk2 },
+                    art.skinPadelJump, art.skinPadelCrouch),
+
+                CreateOrUpdateSkin($"{SkinsFolder}/Skin_02_GymRosa.asset",
+                    "gym_rosa", "Gym Rosa & Azul", 0,
+                    art.skinGymRosaIdle,
+                    new[] { art.skinGymRosaWalk1, art.skinGymRosaWalk2 },
+                    art.skinGymRosaJump, art.skinGymRosaCrouch),
+
+                CreateOrUpdateSkin($"{SkinsFolder}/Skin_03_GymNegro.asset",
+                    "gym_negro", "Gym Negro & Azul", 0,
+                    art.skinGymNegroIdle,
+                    new[] { art.skinGymNegroWalk1, art.skinGymNegroWalk2 },
+                    art.skinGymNegroJump, art.skinGymNegroCrouch)
+            };
+        }
+
+        private static CharacterSkinConfig CreateOrUpdateSkin(
+            string assetPath, string id, string displayName, int unlockCost,
+            Sprite idle, Sprite[] walkFrames, Sprite jump, Sprite crouch)
+        {
+            CharacterSkinConfig cfg = AssetDatabase.LoadAssetAtPath<CharacterSkinConfig>(assetPath);
+            if (cfg == null)
+            {
+                cfg = ScriptableObject.CreateInstance<CharacterSkinConfig>();
+                AssetDatabase.CreateAsset(cfg, assetPath);
+            }
+
+            cfg.skinId = id;
+            cfg.displayName = displayName;
+            cfg.unlockCostBills = unlockCost;
+            cfg.previewSprite = idle;
+            cfg.idleSprite = idle;
+            cfg.walkSprites = walkFrames;
+            cfg.jumpSprite = jump;
+            cfg.crouchSprite = crouch;
+            cfg.attackSprite = null;
+
+            EditorUtility.SetDirty(cfg);
+            return cfg;
         }
 
         private static List<WeaponConfig> BuildOrUpdateWeaponConfigs(ArtAssetRegistry art)
@@ -424,11 +478,11 @@ namespace Arixu.EditorTools
             return cfg;
         }
 
-        private static PrefabBundle BuildOrUpdatePrefabs(ArtAssetRegistry art, List<WeaponConfig> weapons)
+        private static PrefabBundle BuildOrUpdatePrefabs(ArtAssetRegistry art, List<WeaponConfig> weapons, List<CharacterSkinConfig> skins)
         {
             var bundle = new PrefabBundle();
 
-            // 1. Proyectil BAN
+            // 1. Proyectil BAN / Arma
             GameObject banGo = CreateSpriteObject("Projectile_Ban", art.attackBan, GameTagsAndLayers.SortingFX, 5, 0.85f);
             banGo.tag = GameTagsAndLayers.TagPlayerProjectile;
             SetLayerSafe(banGo, GameTagsAndLayers.LayerProjectile);
@@ -439,10 +493,15 @@ namespace Arixu.EditorTools
             GameObject banPrefabGo = SaveAndDestroyTempPrefab(banGo, $"{PrefabsFolder}/Projectile_Ban.prefab");
             bundle.BanProjectile = banPrefabGo.GetComponent<BanProjectile2D>();
 
-            // 2. Jugador ImArixu
-            GameObject playerGo = CreateSpriteObject("Player_ImArixu", art.playerImArixu, GameTagsAndLayers.SortingPlayer, 10, 1.35f);
+            // 2. Jugador ImArixu (con hijo Visual separado para animaciones de caminar/saltar/agacharse + 3 estilos)
+            GameObject playerGo = new GameObject("Player_ImArixu");
             playerGo.tag = GameTagsAndLayers.TagPlayer;
             SetLayerSafe(playerGo, GameTagsAndLayers.LayerPlayer);
+
+            Sprite defaultPlayerSprite = art.skinPadelIdle != null ? art.skinPadelIdle : art.playerImArixu;
+            GameObject visualGo = CreateSpriteObject("Visual", defaultPlayerSprite, GameTagsAndLayers.SortingPlayer, 10, 1.55f);
+            visualGo.transform.SetParent(playerGo.transform, false);
+            SpriteRenderer playerSr = visualGo.GetComponent<SpriteRenderer>();
 
             Rigidbody2D playerRb = playerGo.AddComponent<Rigidbody2D>();
             playerRb.gravityScale = 3.2f;
@@ -450,22 +509,22 @@ namespace Arixu.EditorTools
             playerRb.collisionDetectionMode = CollisionDetectionMode2D.Continuous;
 
             BoxCollider2D playerCol = playerGo.AddComponent<BoxCollider2D>();
-            playerCol.size = new Vector2(0.88f, 1.32f);
+            playerCol.size = new Vector2(0.88f, 1.42f);
 
             GameObject groundCheck = new GameObject("GroundCheck");
             groundCheck.transform.SetParent(playerGo.transform, false);
-            groundCheck.transform.localPosition = new Vector3(0f, -0.72f, 0f);
+            groundCheck.transform.localPosition = new Vector3(0f, -0.74f, 0f);
 
             GameObject attackOrigin = new GameObject("AttackOrigin");
             attackOrigin.transform.SetParent(playerGo.transform, false);
-            attackOrigin.transform.localPosition = new Vector3(0f, 0.82f, 0f);
+            attackOrigin.transform.localPosition = new Vector3(0f, 0.85f, 0f);
 
             PlayerController2D playerCtrl = playerGo.AddComponent<PlayerController2D>();
             SerializedObject playerSo = new SerializedObject(playerCtrl);
             playerSo.FindProperty("groundCheckPoint").objectReferenceValue = groundCheck.transform;
             playerSo.FindProperty("attackOrigin").objectReferenceValue = attackOrigin.transform;
             playerSo.FindProperty("banProjectilePrefab").objectReferenceValue = bundle.BanProjectile;
-            playerSo.FindProperty("spriteRenderer").objectReferenceValue = playerGo.GetComponent<SpriteRenderer>();
+            playerSo.FindProperty("spriteRenderer").objectReferenceValue = playerSr;
             SerializedProperty weaponsProp = playerSo.FindProperty("availableWeapons");
             weaponsProp.arraySize = weapons.Count;
             for (int i = 0; i < weapons.Count; i++)
@@ -478,6 +537,18 @@ namespace Arixu.EditorTools
                 playerSo.FindProperty("groundLayer").intValue = 1 << groundLayerIdx;
             }
             playerSo.ApplyModifiedPropertiesWithoutUndo();
+
+            PlayerAnimator2D playerAnim = playerGo.AddComponent<PlayerAnimator2D>();
+            SerializedObject animSo = new SerializedObject(playerAnim);
+            animSo.FindProperty("spriteRenderer").objectReferenceValue = playerSr;
+            SerializedProperty skinsProp = animSo.FindProperty("availableSkins");
+            skinsProp.arraySize = skins.Count;
+            for (int i = 0; i < skins.Count; i++)
+            {
+                skinsProp.GetArrayElementAtIndex(i).objectReferenceValue = skins[i];
+            }
+            animSo.ApplyModifiedPropertiesWithoutUndo();
+
             bundle.Player = SaveAndDestroyTempPrefab(playerGo, $"{PrefabsFolder}/Player_ImArixu.prefab");
 
             // 3. Compañero Simba
@@ -561,7 +632,7 @@ namespace Arixu.EditorTools
             return bundle;
         }
 
-        private static void BuildMainMenuScene(string scenePath, ArtAssetRegistry art, List<LevelConfig> levels)
+        private static void BuildMainMenuScene(string scenePath, ArtAssetRegistry art, List<LevelConfig> levels, List<CharacterSkinConfig> skins)
         {
             Scene scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
 
@@ -572,31 +643,39 @@ namespace Arixu.EditorTools
             Canvas canvas = CreateUiCanvas("MainMenu_Canvas");
             CreateFullScreenImage(canvas.transform, "Background", art.backgroundLevel1, new Color(0.75f, 0.75f, 0.85f, 1f));
 
-            // Tarjeta central
-            RectTransform card = CreatePanel(canvas.transform, "MenuCard", new Vector2(920, 720), new Color(0.07f, 0.08f, 0.16f, 0.86f));
+            // Tarjeta principal con Logo oficial (izq) + Selector de Vestimenta (der)
+            RectTransform card = CreatePanel(canvas.transform, "MenuCard", new Vector2(1180, 820), new Color(0.07f, 0.08f, 0.16f, 0.88f));
 
-            // Previsualización de ImArixu y Simba
-            if (art.playerImArixu != null)
+            // Logo oficial circular de ImArixu + Simba
+            Sprite heroLogo = art.logoArixu != null ? art.logoArixu : art.appIcon;
+            if (heroLogo != null)
             {
-                Image arixuImg = CreateUiImage(card, "Preview_Arixu", art.playerImArixu, new Vector2(-300, 170), new Vector2(160, 200));
-                arixuImg.preserveAspect = true;
-            }
-            if (art.companionSimba != null)
-            {
-                Image simbaImg = CreateUiImage(card, "Preview_Simba", art.companionSimba, new Vector2(300, 150), new Vector2(150, 130));
-                simbaImg.preserveAspect = true;
+                Image logoImg = CreateUiImage(card, "OfficialLogo", heroLogo, new Vector2(-345, 130), new Vector2(360, 360));
+                logoImg.preserveAspect = true;
             }
 
-            CreateText(card, "TitleText", "IMARIXU\nARCADE 2D", 64, FontStyle.Bold, Color.white, new Vector2(0, 185), new Vector2(560, 180));
-            Text highScoreTxt = CreateText(card, "HighScoreText", "RÉCORD: 0  |  MEJOR NIVEL: 1", 30, FontStyle.Bold, new Color(1f, 0.85f, 0.28f), new Vector2(0, 40), new Vector2(760, 60));
+            CreateText(card, "TitleText", "UNITY 2D ARIXU", 56, FontStyle.Bold, Color.white, new Vector2(-345, -100), new Vector2(460, 74));
+            Text highScoreTxt = CreateText(card, "HighScoreText", "RÉCORD: 0  |  MEJOR NIVEL: 1  |  BILLETES: $0", 24, FontStyle.Bold, new Color(1f, 0.85f, 0.28f), new Vector2(0, 355), new Vector2(1080, 48));
+
+            // Selector de Vestimenta / Estilos en vivo (lado derecho)
+            RectTransform skinBox = CreatePanel(card, "SkinSelectorBox", new Vector2(480, 440), new Color(0.11f, 0.13f, 0.25f, 0.92f));
+            skinBox.anchoredPosition = new Vector2(270, 95);
+            Text skinNameTxt = CreateText(skinBox, "SkinNameText", "ESTILO 1/3: MONO PÁDEL", 24, FontStyle.Bold, new Color(0.55f, 0.92f, 1f), new Vector2(0, 185), new Vector2(440, 42));
+
+            Sprite initialSkinSprite = art.skinPadelIdle != null ? art.skinPadelIdle : art.playerImArixu;
+            Image skinPreviewImg = CreateUiImage(skinBox, "SkinPreviewImage", initialSkinSprite, new Vector2(0, -10), new Vector2(290, 310));
+            skinPreviewImg.preserveAspect = true;
+
+            Button prevSkinBtn = CreateButton(skinBox, "PrevSkinButton", "<", new Vector2(-185, -10), new Vector2(68, 76), new Color(0.58f, 0.22f, 0.92f));
+            Button nextSkinBtn = CreateButton(skinBox, "NextSkinButton", ">", new Vector2(185, -10), new Vector2(68, 76), new Color(0.58f, 0.22f, 0.92f));
 
             CreateText(card, "ControlsText",
-                "PC: A/← Izq · D/→ Der · Espacio/↑ Saltar · J/Shift Atacar · Q/E o 1-5 Cambiar Arma\nANDROID: Controles táctiles en pantalla (ver detalles en AJUSTES)",
-                21, FontStyle.Normal, new Color(0.85f, 0.9f, 1f), new Vector2(0, -35), new Vector2(850, 90));
+                "PC: A/← Izq · D/→ Der · Espacio/↑ Saltar · S/↓ Agacharse · J/Shift Atacar · Q/E Arma · C Estilo\nANDROID: Controles táctiles en pantalla (ver guía completa en AJUSTES)",
+                20, FontStyle.Normal, new Color(0.85f, 0.9f, 1f), new Vector2(0, -185), new Vector2(1100, 74));
 
-            Button playBtn = CreateButton(card, "PlayButton", "JUGAR", new Vector2(0, -135), new Vector2(360, 78), new Color(0.58f, 0.22f, 0.92f));
-            Button settingsBtn = CreateButton(card, "SettingsButton", "AJUSTES", new Vector2(-150, -235), new Vector2(270, 66), new Color(0.18f, 0.56f, 0.78f));
-            Button quitBtn = CreateButton(card, "QuitButton", "SALIR", new Vector2(150, -235), new Vector2(270, 66), new Color(0.28f, 0.32f, 0.44f));
+            Button playBtn = CreateButton(card, "PlayButton", "JUGAR", new Vector2(0, -270), new Vector2(380, 78), new Color(0.58f, 0.22f, 0.92f));
+            Button settingsBtn = CreateButton(card, "SettingsButton", "AJUSTES", new Vector2(-280, -355), new Vector2(250, 60), new Color(0.18f, 0.56f, 0.78f));
+            Button quitBtn = CreateButton(card, "QuitButton", "SALIR", new Vector2(280, -355), new Vector2(250, 60), new Color(0.28f, 0.32f, 0.44f));
 
             SettingsMenuController settingsMenu = BuildSettingsOverlay(canvas.transform);
 
@@ -607,6 +686,16 @@ namespace Arixu.EditorTools
             so.FindProperty("settingsButton").objectReferenceValue = settingsBtn;
             so.FindProperty("quitButton").objectReferenceValue = quitBtn;
             so.FindProperty("settingsMenu").objectReferenceValue = settingsMenu;
+            so.FindProperty("skinPreviewImage").objectReferenceValue = skinPreviewImg;
+            so.FindProperty("skinNameText").objectReferenceValue = skinNameTxt;
+            so.FindProperty("prevSkinButton").objectReferenceValue = prevSkinBtn;
+            so.FindProperty("nextSkinButton").objectReferenceValue = nextSkinBtn;
+            SerializedProperty menuSkinsProp = so.FindProperty("availableSkins");
+            menuSkinsProp.arraySize = skins.Count;
+            for (int i = 0; i < skins.Count; i++)
+            {
+                menuSkinsProp.GetArrayElementAtIndex(i).objectReferenceValue = skins[i];
+            }
             so.ApplyModifiedPropertiesWithoutUndo();
 
             EditorSceneManager.SaveScene(scene, scenePath);
@@ -836,13 +925,15 @@ namespace Arixu.EditorTools
             Button nextLvlBtn = CreateButton(lvlPanel, "NextLevelButton", "SIGUIENTE NIVEL", new Vector2(0f, -65f), new Vector2(360f, 80f), new Color(0.58f, 0.22f, 0.92f));
             lvlPanel.gameObject.SetActive(false);
 
-            // Panel Pausa + Menú de Ajustes
-            RectTransform pausePanel = CreatePanel(safeRoot, "PausePanel", new Vector2(560f, 540f), new Color(0.06f, 0.07f, 0.14f, 0.94f));
-            CreateText(pausePanel, "PauseTitle", "PAUSA", 54, FontStyle.Bold, Color.white, new Vector2(0f, 195f), new Vector2(460f, 70f));
-            Button resumeBtn = CreateButton(pausePanel, "ResumeButton", "REANUDAR", new Vector2(0f, 95f), new Vector2(340f, 68f), new Color(0.2f, 0.72f, 0.48f));
-            Button pauseSettingsBtn = CreateButton(pausePanel, "PauseSettingsButton", "AJUSTES", new Vector2(0f, 10f), new Vector2(340f, 68f), new Color(0.18f, 0.56f, 0.78f));
-            Button pauseRetryBtn = CreateButton(pausePanel, "PauseRetryButton", "REINTENTAR", new Vector2(0f, -75f), new Vector2(340f, 68f), new Color(0.58f, 0.22f, 0.92f));
-            Button pauseMenuBtn = CreateButton(pausePanel, "PauseMenuButton", "MENÚ PRINCIPAL", new Vector2(0f, -160f), new Vector2(340f, 68f), new Color(0.3f, 0.35f, 0.48f));
+            // Panel Pausa + Menú de Ajustes + Cambiar Estilo en vivo
+            RectTransform pausePanel = CreatePanel(safeRoot, "PausePanel", new Vector2(580f, 620f), new Color(0.06f, 0.07f, 0.14f, 0.94f));
+            CreateText(pausePanel, "PauseTitle", "PAUSA", 54, FontStyle.Bold, Color.white, new Vector2(0f, 235f), new Vector2(460f, 70f));
+            Button resumeBtn = CreateButton(pausePanel, "ResumeButton", "REANUDAR", new Vector2(0f, 135f), new Vector2(380f, 64f), new Color(0.2f, 0.72f, 0.48f));
+            Button pauseSkinBtn = CreateButton(pausePanel, "PauseSkinButton", "ESTILO: MONO PÁDEL", new Vector2(0f, 55f), new Vector2(380f, 64f), new Color(0.86f, 0.25f, 0.56f));
+            Text pauseSkinLabel = pauseSkinBtn.GetComponentInChildren<Text>();
+            Button pauseSettingsBtn = CreateButton(pausePanel, "PauseSettingsButton", "AJUSTES", new Vector2(0f, -25f), new Vector2(380f, 64f), new Color(0.18f, 0.56f, 0.78f));
+            Button pauseRetryBtn = CreateButton(pausePanel, "PauseRetryButton", "REINTENTAR", new Vector2(0f, -105f), new Vector2(380f, 64f), new Color(0.58f, 0.22f, 0.92f));
+            Button pauseMenuBtn = CreateButton(pausePanel, "PauseMenuButton", "MENÚ PRINCIPAL", new Vector2(0f, -185f), new Vector2(380f, 64f), new Color(0.3f, 0.35f, 0.48f));
             pausePanel.gameObject.SetActive(false);
 
             SettingsMenuController settingsMenu = BuildSettingsOverlay(safeRoot);
@@ -884,6 +975,8 @@ namespace Arixu.EditorTools
             hudSo.FindProperty("nextLevelButton").objectReferenceValue = nextLvlBtn;
             hudSo.FindProperty("pausePanel").objectReferenceValue = pausePanel.gameObject;
             hudSo.FindProperty("resumeButton").objectReferenceValue = resumeBtn;
+            hudSo.FindProperty("pauseChangeSkinButton").objectReferenceValue = pauseSkinBtn;
+            hudSo.FindProperty("pauseSkinButtonLabel").objectReferenceValue = pauseSkinLabel;
             hudSo.FindProperty("pauseSettingsButton").objectReferenceValue = pauseSettingsBtn;
             hudSo.FindProperty("pauseRetryButton").objectReferenceValue = pauseRetryBtn;
             hudSo.FindProperty("pauseMenuButton").objectReferenceValue = pauseMenuBtn;
@@ -908,11 +1001,15 @@ namespace Arixu.EditorTools
             MobileInputBridge bridge = rootObj.AddComponent<MobileInputBridge>();
             TouchControlsUI touchUi = rootObj.AddComponent<TouchControlsUI>();
 
-            // Izquierda / Derecha (abajo-izquierda)
+            // Izquierda / Derecha / Agacharse (abajo-izquierda)
             TouchHoldButton leftBtn = CreateTouchActionButton(rootRt, "Btn_Touch_Left", art.uiBtnLeft,
                 new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(115f, 110f), new Vector2(146f, 146f), TouchControlAction.MoveLeft);
             TouchHoldButton rightBtn = CreateTouchActionButton(rootRt, "Btn_Touch_Right", art.uiBtnRight,
                 new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(290f, 110f), new Vector2(146f, 146f), TouchControlAction.MoveRight);
+            TouchHoldButton crouchBtn = CreateTouchActionButton(rootRt, "Btn_Touch_Crouch", art.uiBtnJump,
+                new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(202f, 250f), new Vector2(108f, 108f), TouchControlAction.Crouch);
+            crouchBtn.transform.localRotation = Quaternion.Euler(0f, 0f, 180f);
+            CreateText(crouchBtn.transform, "CrouchHint", "BAJAR", 17, FontStyle.Bold, Color.white, new Vector2(0f, 44f), new Vector2(110f, 26f)).transform.localRotation = Quaternion.Euler(0f, 0f, 180f);
 
             // Saltar, Atacar y Cambiar Arma (abajo-derecha)
             TouchHoldButton banBtn = CreateTouchActionButton(rootRt, "Btn_Touch_Ban", art.uiBtnBan,
@@ -945,6 +1042,7 @@ namespace Arixu.EditorTools
             so.FindProperty("inputBridge").objectReferenceValue = bridge;
             so.FindProperty("leftButton").objectReferenceValue = leftBtn;
             so.FindProperty("rightButton").objectReferenceValue = rightBtn;
+            so.FindProperty("crouchButton").objectReferenceValue = crouchBtn;
             so.FindProperty("jumpButton").objectReferenceValue = jumpBtn;
             so.FindProperty("banButton").objectReferenceValue = banBtn;
             so.FindProperty("cycleWeaponButton").objectReferenceValue = cycleWeaponBtn;

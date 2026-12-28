@@ -34,12 +34,11 @@ namespace Arixu.UI
             "• Mover a la izquierda: A  o  Flecha Izquierda (←)\n" +
             "• Mover a la derecha: D  o  Flecha Derecha (→)\n" +
             "• Saltar: Espacio  o  Flecha Arriba (↑)\n" +
+            "• Agacharse (esquivar): S  o  Flecha Abajo (↓)\n" +
             "• Atacar / Lanzar arma: J, K, Z, X, Shift  o  Click\n" +
-            "• Cambiar arma (Pádel / Gym / BAN): Q / E  o  teclas 1-5\n" +
-            "• Pausa: P  o  Esc\n\n" +
+            "• Cambiar arma: Q / E  o  1-5   |   Cambiar estilo: C   |   Pausa: P / Esc\n\n" +
             "CONTROLES EN ANDROID (TÁCTIL):\n" +
-            "• Botones Izq / Der (abajo-izq) para moverte\n" +
-            "• Botones Saltar, Atacar y Arma (abajo-der) · Pausa (|| arriba-der)";
+            "• Izq / Der / Agachar (abajo-izq) · Saltar / Atacar / Arma (abajo-der) · Pausa (||)";
 
         private bool suppressSliderCallback;
 

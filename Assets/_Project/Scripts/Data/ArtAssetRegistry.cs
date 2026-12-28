@@ -51,6 +51,26 @@ namespace Arixu.Data
         public Sprite uiBtnJump;
         public Sprite uiBtnBan;
         public Sprite appIcon;
+        public Sprite logoArixu;
+
+        [Header("Estilos / Vestimentas de ImArixu (Idle + Acciones)")]
+        public Sprite skinPadelIdle;
+        public Sprite skinPadelWalk1;
+        public Sprite skinPadelWalk2;
+        public Sprite skinPadelJump;
+        public Sprite skinPadelCrouch;
+
+        public Sprite skinGymRosaIdle;
+        public Sprite skinGymRosaWalk1;
+        public Sprite skinGymRosaWalk2;
+        public Sprite skinGymRosaJump;
+        public Sprite skinGymRosaCrouch;
+
+        public Sprite skinGymNegroIdle;
+        public Sprite skinGymNegroWalk1;
+        public Sprite skinGymNegroWalk2;
+        public Sprite skinGymNegroJump;
+        public Sprite skinGymNegroCrouch;
 
         public Sprite GetBackgroundForLevel(int levelIndexZeroBased)
         {

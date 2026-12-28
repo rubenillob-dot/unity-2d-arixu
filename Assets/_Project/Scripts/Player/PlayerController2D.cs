@@ -26,10 +26,12 @@ namespace Arixu.Player
         [SerializeField] private bool clampToCameraBounds = true;
         [SerializeField] private float horizontalMargin = 0.65f;
 
-        [Header("Salto Arcade")]
+        [Header("Salto y Agacharse (Crouch)")]
         [SerializeField] private float jumpForce = 12.5f;
         [SerializeField] private float coyoteTime = 0.1f;
         [SerializeField] private float jumpBufferTime = 0.12f;
+        [SerializeField, Range(0.25f, 0.9f)] private float crouchMoveMultiplier = 0.55f;
+        [SerializeField, Range(0.4f, 0.85f)] private float crouchColliderHeightRatio = 0.55f;
         [SerializeField] private Transform groundCheckPoint;
         [SerializeField] private Vector2 groundCheckSize = new Vector2(0.75f, 0.16f);
         [SerializeField] private LayerMask groundLayer;
@@ -57,6 +59,11 @@ namespace Arixu.Player
 
         public bool IsInvulnerable => isHitInvulnerable || debugGodMode;
         public int FacingDirection { get; private set; } = 1;
+        public bool IsGrounded => isGrounded;
+        public bool IsCrouching { get; private set; }
+        public bool IsMoving => Mathf.Abs(moveInput) > 0.05f;
+        public bool IsAttacking => attackAnimTimer > 0f;
+        public float VerticalVelocity => rb != null ? GetVelocity().y : 0f;
         public int CurrentWeaponIndex { get; private set; }
         public WeaponConfig CurrentWeapon =>
             (availableWeapons != null && availableWeapons.Count > 0)
@@ -64,14 +71,19 @@ namespace Arixu.Player
                 : null;
 
         private Rigidbody2D rb;
+        private BoxCollider2D boxCollider;
+        private Vector2 standingColliderSize;
+        private Vector2 standingColliderOffset;
         private Camera mainCamera;
         private float moveInput;
+        private bool crouchInputHeld;
         private bool isGrounded;
         private bool isHitInvulnerable;
         private bool debugGodMode;
         private float coyoteCounter;
         private float jumpBufferCounter;
         private float attackCooldownTimer;
+        private float attackAnimTimer;
         private float activeAttackCooldownDuration = 1.0f;
         private Coroutine invulnerabilityRoutine;
         private Vector3 baseScale;
@@ -81,6 +93,13 @@ namespace Arixu.Player
             rb = GetComponent<Rigidbody2D>();
             rb.freezeRotation = true;
             rb.collisionDetectionMode = CollisionDetectionMode2D.Continuous;
+
+            boxCollider = GetComponent<BoxCollider2D>();
+            if (boxCollider != null)
+            {
+                standingColliderSize = boxCollider.size;
+                standingColliderOffset = boxCollider.offset;
+            }
 
             if (spriteRenderer == null)
             {
@@ -115,6 +134,7 @@ namespace Arixu.Player
 
             ReadInputs();
             UpdateTimers();
+            UpdateCrouchState();
             HandleWeaponSwitchInput();
             HandleJump();
             HandleSpecialAttack();
@@ -137,13 +157,17 @@ namespace Arixu.Player
 
         private void ReadInputs()
         {
-            // Controles PC exactos: Izquierda (A / Flecha Izq), Derecha (D / Flecha Der), Saltar (Espacio / Flecha Arriba)
+            // Controles PC exactos: Izquierda (A / Flecha Izq), Derecha (D / Flecha Der), Saltar (Espacio / Flecha Arriba), Agacharse (S / Flecha Abajo)
             float keyboardX = 0f;
             if (Input.GetKey(KeyCode.A) || Input.GetKey(KeyCode.LeftArrow)) keyboardX -= 1f;
             if (Input.GetKey(KeyCode.D) || Input.GetKey(KeyCode.RightArrow)) keyboardX += 1f;
 
             float touchX = MobileInputBridge.Instance != null ? MobileInputBridge.Instance.HorizontalAxis : 0f;
             moveInput = Mathf.Clamp(keyboardX + touchX, -1f, 1f);
+
+            bool keyboardCrouch = Input.GetKey(KeyCode.S) || Input.GetKey(KeyCode.DownArrow);
+            bool touchCrouch = MobileInputBridge.Instance != null && MobileInputBridge.Instance.IsCrouchHeld;
+            crouchInputHeld = keyboardCrouch || touchCrouch;
 
             bool jumpPressed = Input.GetKeyDown(KeyCode.Space)
                 || Input.GetKeyDown(KeyCode.UpArrow)
@@ -152,6 +176,29 @@ namespace Arixu.Player
             if (jumpPressed)
             {
                 jumpBufferCounter = jumpBufferTime;
+            }
+        }
+
+        private void UpdateCrouchState()
+        {
+            bool shouldCrouch = isGrounded && crouchInputHeld;
+            if (shouldCrouch == IsCrouching) return;
+
+            IsCrouching = shouldCrouch;
+            if (boxCollider != null)
+            {
+                if (IsCrouching)
+                {
+                    float newHeight = standingColliderSize.y * crouchColliderHeightRatio;
+                    float heightDelta = standingColliderSize.y - newHeight;
+                    boxCollider.size = new Vector2(standingColliderSize.x, newHeight);
+                    boxCollider.offset = new Vector2(standingColliderOffset.x, standingColliderOffset.y - heightDelta * 0.5f);
+                }
+                else
+                {
+                    boxCollider.size = standingColliderSize;
+                    boxCollider.offset = standingColliderOffset;
+                }
             }
         }
 
@@ -239,6 +286,11 @@ namespace Arixu.Player
                 jumpBufferCounter -= Time.deltaTime;
             }
 
+            if (attackAnimTimer > 0f)
+            {
+                attackAnimTimer = Mathf.Max(0f, attackAnimTimer - Time.deltaTime);
+            }
+
             if (attackCooldownTimer > 0f)
             {
                 attackCooldownTimer = Mathf.Max(0f, attackCooldownTimer - Time.deltaTime);
@@ -262,7 +314,8 @@ namespace Arixu.Player
         private void ApplyHorizontalMovement()
         {
             Vector2 vel = GetVelocity();
-            float targetVx = moveInput * moveSpeed;
+            float speedCap = IsCrouching ? moveSpeed * crouchMoveMultiplier : moveSpeed;
+            float targetVx = moveInput * speedCap;
             float rate = Mathf.Abs(targetVx) > 0.01f ? acceleration : deceleration;
             vel.x = Mathf.MoveTowards(vel.x, targetVx, rate * Time.fixedDeltaTime);
             SetVelocity(vel);
@@ -345,6 +398,7 @@ namespace Arixu.Player
 
             activeAttackCooldownDuration = weapon != null ? weapon.cooldown : attackCooldown;
             attackCooldownTimer = activeAttackCooldownDuration;
+            attackAnimTimer = 0.24f;
             if (GameManager.Instance != null)
             {
                 GameManager.Instance.NotifyAttackCooldown(1f);

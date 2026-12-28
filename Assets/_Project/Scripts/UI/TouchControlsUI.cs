@@ -12,7 +12,8 @@ namespace Arixu.UI
         MoveRight,
         Jump,
         SpecialAttackBan,
-        CycleWeapon
+        CycleWeapon,
+        Crouch
     }
 
     /// <summary>
@@ -77,6 +78,9 @@ namespace Arixu.UI
                 case TouchControlAction.CycleWeapon:
                     bridge.TriggerCycleWeaponDown();
                     break;
+                case TouchControlAction.Crouch:
+                    bridge.SetCrouchHeld(true);
+                    break;
             }
         }
 
@@ -87,8 +91,8 @@ namespace Arixu.UI
 
         public void OnPointerExit(PointerEventData eventData)
         {
-            // Para botones de dirección, soltar al deslizar el dedo fuera evita bloqueos
-            if (isPressed && (action == TouchControlAction.MoveLeft || action == TouchControlAction.MoveRight))
+            // Para botones mantenidos (dirección y agacharse), soltar al deslizar el dedo fuera evita bloqueos
+            if (isPressed && (action == TouchControlAction.MoveLeft || action == TouchControlAction.MoveRight || action == TouchControlAction.Crouch))
             {
                 ReleaseAction();
             }
@@ -109,6 +113,9 @@ namespace Arixu.UI
                     break;
                 case TouchControlAction.MoveRight:
                     bridge.SetRightHeld(false);
+                    break;
+                case TouchControlAction.Crouch:
+                    bridge.SetCrouchHeld(false);
                     break;
                 case TouchControlAction.Jump:
                     bridge.TriggerJumpUp();
@@ -150,6 +157,7 @@ namespace Arixu.UI
         [Header("Botones Táctiles")]
         [SerializeField] private TouchHoldButton leftButton;
         [SerializeField] private TouchHoldButton rightButton;
+        [SerializeField] private TouchHoldButton crouchButton;
         [SerializeField] private TouchHoldButton jumpButton;
         [SerializeField] private TouchHoldButton banButton;
         [SerializeField] private TouchHoldButton cycleWeaponButton;
@@ -163,6 +171,7 @@ namespace Arixu.UI
 
             if (leftButton != null) leftButton.Configure(TouchControlAction.MoveLeft, inputBridge);
             if (rightButton != null) rightButton.Configure(TouchControlAction.MoveRight, inputBridge);
+            if (crouchButton != null) crouchButton.Configure(TouchControlAction.Crouch, inputBridge);
             if (jumpButton != null) jumpButton.Configure(TouchControlAction.Jump, inputBridge);
             if (banButton != null) banButton.Configure(TouchControlAction.SpecialAttackBan, inputBridge);
             if (cycleWeaponButton != null) cycleWeaponButton.Configure(TouchControlAction.CycleWeapon, inputBridge);

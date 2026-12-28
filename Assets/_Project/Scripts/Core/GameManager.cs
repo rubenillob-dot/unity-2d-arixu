@@ -75,6 +75,7 @@ namespace Arixu.Core
         public event Action<BossConfig, int, int> OnBossHealthChanged; // (boss, hp, maxHp)
         public event Action<BossConfig> OnBossDefeated;           // (bossConfig)
         public event Action<WeaponConfig> OnActiveWeaponChanged;  // (weapon)
+        public event Action<CharacterSkinConfig> OnSkinChanged;   // (skin)
         public event Action<bool> OnPauseChanged;                 // (isPaused)
         public event Action OnGameOver;
         public event Action<float> OnAttackCooldownChanged;       // (normalizedRemaining 0..1)
@@ -305,6 +306,11 @@ namespace Arixu.Core
         public void NotifyActiveWeaponChanged(WeaponConfig weapon)
         {
             OnActiveWeaponChanged?.Invoke(weapon);
+        }
+
+        public void NotifySkinChanged(CharacterSkinConfig skin)
+        {
+            OnSkinChanged?.Invoke(skin);
         }
 
         /// <summary>
