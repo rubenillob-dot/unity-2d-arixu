@@ -1,0 +1,75 @@
+using UnityEngine;
+using UnityEngine.SceneManagement;
+using UnityEngine.UI;
+using Arixu.Core;
+
+namespace Arixu.UI
+{
+    /// <summary>
+    /// Controlador de la escena GameOver: presenta puntuación final, récord persistente,
+    /// insignia de nuevo récord y botones de Reintentar / Menú Principal.
+    /// </summary>
+    public class GameOverController : MonoBehaviour
+    {
+        [Header("Referencias UI")]
+        [SerializeField] private Text finalScoreText;
+        [SerializeField] private Text highScoreText;
+        [SerializeField] private Text levelReachedText;
+        [SerializeField] private GameObject newRecordBadge;
+        [SerializeField] private Button retryButton;
+        [SerializeField] private Button mainMenuButton;
+
+        private void Start()
+        {
+            Time.timeScale = 1f;
+
+            int finalScore = GameManager.Instance != null ? GameManager.Instance.CurrentScore : 0;
+            int highScore = GameManager.Instance != null
+                ? GameManager.Instance.HighScore
+                : PlayerPrefs.GetInt(GameTagsAndLayers.PrefHighScore, 0);
+            int levelReached = GameManager.Instance != null ? GameManager.Instance.DisplayLevelNumber : 1;
+            bool isNewRecord = GameManager.Instance != null && GameManager.Instance.IsNewRecordThisRun;
+
+            if (finalScoreText != null) finalScoreText.text = $"PUNTUACIÓN FINAL: {finalScore}";
+            if (highScoreText != null) highScoreText.text = $"RÉCORD: {highScore}";
+            if (levelReachedText != null) levelReachedText.text = $"NIVEL ALCANZADO: {levelReached}";
+            if (newRecordBadge != null) newRecordBadge.SetActive(isNewRecord);
+
+            if (retryButton != null)
+            {
+                retryButton.onClick.RemoveAllListeners();
+                retryButton.onClick.AddListener(OnRetryClicked);
+            }
+
+            if (mainMenuButton != null)
+            {
+                mainMenuButton.onClick.RemoveAllListeners();
+                mainMenuButton.onClick.AddListener(OnMainMenuClicked);
+            }
+        }
+
+        private void OnRetryClicked()
+        {
+            if (GameManager.Instance != null)
+            {
+                GameManager.Instance.RetryRun();
+            }
+            else
+            {
+                SceneManager.LoadScene(GameTagsAndLayers.SceneGame);
+            }
+        }
+
+        private void OnMainMenuClicked()
+        {
+            if (GameManager.Instance != null)
+            {
+                GameManager.Instance.GoToMainMenu();
+            }
+            else
+            {
+                SceneManager.LoadScene(GameTagsAndLayers.SceneMainMenu);
+            }
+        }
+    }
+}

@@ -1,0 +1,44 @@
+using UnityEngine;
+
+namespace Arixu.Data
+{
+    /// <summary>
+    /// Registro central de sprites del proyecto.
+    /// Permite mapear imágenes entrantes desde Assets/_Project/Art/Incoming/ con fallback
+    /// automático a los placeholders en Assets/_Project/Art/Placeholders/ sin romper referencias.
+    /// </summary>
+    [CreateAssetMenu(fileName = "ArtRegistry", menuName = "Arixu/Art Asset Registry", order = 2)]
+    public class ArtAssetRegistry : ScriptableObject
+    {
+        [Header("Personajes y Combate")]
+        public Sprite playerImArixu;
+        public Sprite companionSimba;
+        public Sprite attackBan;
+
+        [Header("Enemigos y Peligros")]
+        public Sprite enemyHelicopter;
+        public Sprite fallingHazard;
+
+        [Header("Coleccionables y HUD")]
+        public Sprite coin;
+        public Sprite heartPickup;
+        public Sprite uiHeartFull;
+        public Sprite uiHeartEmpty;
+
+        [Header("Escenario y Fondos")]
+        public Sprite ground;
+        public Sprite backgroundLevel1;
+        public Sprite backgroundLevel2;
+        public Sprite backgroundLevel3;
+
+        public Sprite GetBackgroundForLevel(int levelIndexZeroBased)
+        {
+            switch (levelIndexZeroBased % 3)
+            {
+                case 0: return backgroundLevel1;
+                case 1: return backgroundLevel2;
+                default: return backgroundLevel3;
+            }
+        }
+    }
+}

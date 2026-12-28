@@ -1,0 +1,357 @@
+#if UNITY_EDITOR
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Text;
+using UnityEditor;
+using UnityEngine;
+using Arixu.Data;
+using Arixu.UI;
+
+namespace Arixu.EditorTools
+{
+    /// <summary>
+    /// Escanea Assets/_Project/Art/Incoming/ y mapea automáticamente tus imágenes a los slots
+    /// del juego sin romper referencias. Cualquier imagen que falte usa su placeholder marcado
+    /// en Assets/_Project/Art/Placeholders/.
+    /// </summary>
+    public static class ArixuIncomingArtImporter
+    {
+        public const string IncomingFolder = "Assets/_Project/Art/Incoming";
+        public const string PlaceholdersFolder = "Assets/_Project/Art/Placeholders";
+        public const string RegistryAssetPath = "Assets/_Project/ScriptableObjects/ArtRegistry.asset";
+        private const string PrefabsFolder = "Assets/_Project/Prefabs";
+        private const string LevelsFolder = "Assets/_Project/ScriptableObjects/Levels";
+
+        private static readonly string[] ImageExtensions = { ".png", ".jpg", ".jpeg", ".webp" };
+
+        [MenuItem("Tools/Arixu/1. Sync Incoming Art", false, 10)]
+        public static void SyncIncomingArtMenu()
+        {
+            ArtAssetRegistry registry = SyncIncomingArt(true);
+            if (registry != null)
+            {
+                Selection.activeObject = registry;
+                EditorGUIUtility.PingObject(registry);
+            }
+        }
+
+        public static ArtAssetRegistry SyncIncomingArt(bool logReport = true)
+        {
+            EnsureFolderExists("Assets/_Project/ScriptableObjects");
+            EnsureFolderExists(IncomingFolder);
+            EnsureFolderExists(PlaceholdersFolder);
+
+            // 1. Asegurar que todos los placeholders y entrantes estén importados como Sprite 2D
+            List<string> placeholderPaths = FindImageAssetPaths(PlaceholdersFolder);
+            List<string> incomingPaths = FindImageAssetPaths(IncomingFolder);
+
+            foreach (string path in placeholderPaths)
+            {
+                bool isBg = Path.GetFileNameWithoutExtension(path).IndexOf("bg", StringComparison.OrdinalIgnoreCase) >= 0;
+                EnsureSpriteImportSettings(path, isBg ? 54f : 100f);
+            }
+
+            foreach (string path in incomingPaths)
+            {
+                string fileName = NormalizeForMatch(Path.GetFileNameWithoutExtension(path));
+                bool isBg = fileName.Contains("fondo") || fileName.Contains("bg") || fileName.Contains("background");
+                EnsureSpriteImportSettings(path, isBg ? 108f : 100f, autoFitPpuForIncoming: true, isBackground: isBg);
+            }
+
+            AssetDatabase.Refresh();
+
+            // 2. Cargar o crear ArtAssetRegistry
+            ArtAssetRegistry registry = AssetDatabase.LoadAssetAtPath<ArtAssetRegistry>(RegistryAssetPath);
+            if (registry == null)
+            {
+                registry = ScriptableObject.CreateInstance<ArtAssetRegistry>();
+                AssetDatabase.CreateAsset(registry, RegistryAssetPath);
+            }
+
+            // 3. Mapear cada slot (prioridad: Incoming -> fallback: Placeholders)
+            var report = new StringBuilder();
+            report.AppendLine("[Arixu Art Sync] Resultado del mapeo de sprites:");
+
+            registry.playerImArixu = ResolveSlot("Player ImArixu", incomingPaths, "PH_Player_ImArixu.png",
+                new[] { "imarixu", "arixu", "player", "jugador", "prota" }, report);
+
+            registry.companionSimba = ResolveSlot("Companion Simba", incomingPaths, "PH_Companion_Simba.png",
+                new[] { "simba", "perro", "dog", "mascota", "pet" }, report);
+
+            registry.attackBan = ResolveSlot("Ataque BAN", incomingPaths, "PH_Attack_Ban.png",
+                new[] { "ban", "martillo", "hammer", "ataque", "attack", "proyectil" }, report);
+
+            registry.enemyHelicopter = ResolveSlot("Helicoptero / Enemigo Volador", incomingPaths, "PH_Enemy_Helicopter.png",
+                new[] { "helicoptero", "helicopter", "heli", "volador", "flying", "enemigo", "enemy" }, report);
+
+            registry.fallingHazard = ResolveSlot("Peligro Cayendo", incomingPaths, "PH_Hazard_Falling.png",
+                new[] { "hazard", "peligro", "bomba", "bomb", "meteor", "trampa", "roca", "spike" }, report);
+
+            registry.uiHeartEmpty = ResolveSlot("HUD Corazon Vacio", incomingPaths, "PH_UI_Heart_Empty.png",
+                new[] { "corazon_vacio", "heart_empty", "vida_vacia", "empty_heart", "corazonvacio" }, report);
+
+            registry.heartPickup = ResolveSlot("Pickup Vida Extra", incomingPaths, "PH_Pickup_Heart.png",
+                new[] { "vida_extra", "pickup_heart", "extra_life", "curacion", "heal", "botiquin" }, report);
+
+            registry.uiHeartFull = ResolveSlot("HUD Corazon Lleno", incomingPaths, "PH_UI_Heart_Full.png",
+                new[] { "corazon", "heart", "vida", "life" }, report,
+                excludeKeywords: new[] { "vacio", "empty", "extra", "pickup" });
+
+            registry.coin = ResolveSlot("Moneda", incomingPaths, "PH_Collectible_Coin.png",
+                new[] { "moneda", "coin", "oro", "gold" }, report);
+
+            registry.ground = ResolveSlot("Suelo", incomingPaths, "PH_Environment_Ground.png",
+                new[] { "suelo", "ground", "floor", "plataforma", "piso" }, report);
+
+            registry.backgroundLevel1 = ResolveSlot("Fondo Nivel 1", incomingPaths, "PH_Bg_Level1.png",
+                new[] { "fondo1", "fondo_1", "bg1", "bg_1", "background1", "nivel1", "level1", "fondo", "bg", "background" }, report,
+                excludeKeywords: new[] { "2", "3" });
+
+            registry.backgroundLevel2 = ResolveSlot("Fondo Nivel 2", incomingPaths, "PH_Bg_Level2.png",
+                new[] { "fondo2", "fondo_2", "bg2", "bg_2", "background2", "nivel2", "level2" }, report);
+
+            registry.backgroundLevel3 = ResolveSlot("Fondo Nivel 3", incomingPaths, "PH_Bg_Level3.png",
+                new[] { "fondo3", "fondo_3", "bg3", "bg_3", "background3", "nivel3", "level3" }, report);
+
+            EditorUtility.SetDirty(registry);
+
+            // 4. Actualizar sprites en prefabs y niveles ya existentes sin romper referencias
+            ApplyRegistryToExistingPrefabsAndLevels(registry);
+
+            AssetDatabase.SaveAssets();
+
+            if (logReport)
+            {
+                Debug.Log(report.ToString());
+            }
+
+            return registry;
+        }
+
+        private static Sprite ResolveSlot(
+            string slotLabel,
+            List<string> incomingPaths,
+            string placeholderFileName,
+            string[] keywords,
+            StringBuilder report,
+            string[] excludeKeywords = null)
+        {
+            string matchedPath = FindBestIncomingMatch(incomingPaths, keywords, excludeKeywords);
+            if (!string.IsNullOrEmpty(matchedPath))
+            {
+                Sprite incomingSprite = AssetDatabase.LoadAssetAtPath<Sprite>(matchedPath);
+                if (incomingSprite != null)
+                {
+                    report.AppendLine($"  - {slotLabel}: [REAL] {matchedPath}");
+                    return incomingSprite;
+                }
+            }
+
+            string placeholderPath = $"{PlaceholdersFolder}/{placeholderFileName}";
+            Sprite placeholderSprite = AssetDatabase.LoadAssetAtPath<Sprite>(placeholderPath);
+            report.AppendLine($"  - {slotLabel}: [PLACEHOLDER] {placeholderPath}");
+            return placeholderSprite;
+        }
+
+        private static string FindBestIncomingMatch(List<string> paths, string[] keywords, string[] excludeKeywords)
+        {
+            foreach (string keyword in keywords)
+            {
+                foreach (string path in paths)
+                {
+                    string normalizedName = NormalizeForMatch(Path.GetFileNameWithoutExtension(path));
+                    if (excludeKeywords != null && ContainsAny(normalizedName, excludeKeywords))
+                    {
+                        continue;
+                    }
+
+                    if (normalizedName.Contains(keyword))
+                    {
+                        return path;
+                    }
+                }
+            }
+
+            return null;
+        }
+
+        private static bool ContainsAny(string text, string[] terms)
+        {
+            foreach (string term in terms)
+            {
+                if (text.Contains(term)) return true;
+            }
+            return false;
+        }
+
+        private static string NormalizeForMatch(string input)
+        {
+            if (string.IsNullOrEmpty(input)) return string.Empty;
+            string formD = input.ToLowerInvariant().Normalize(NormalizationForm.FormD);
+            var sb = new StringBuilder(formD.Length);
+            foreach (char c in formD)
+            {
+                if (CharUnicodeInfo.GetUnicodeCategory(c) != UnicodeCategory.NonSpacingMark)
+                {
+                    sb.Append(c);
+                }
+            }
+            return sb.ToString().Normalize(NormalizationForm.FormC);
+        }
+
+        private static List<string> FindImageAssetPaths(string folder)
+        {
+            var results = new List<string>();
+            if (!AssetDatabase.IsValidFolder(folder)) return results;
+
+            string fullDir = Path.GetFullPath(folder);
+            if (!Directory.Exists(fullDir)) return results;
+
+            foreach (string file in Directory.GetFiles(fullDir, "*.*", SearchOption.AllDirectories))
+            {
+                string ext = Path.GetExtension(file).ToLowerInvariant();
+                if (Array.IndexOf(ImageExtensions, ext) < 0) continue;
+
+                string relPath = "Assets" + file.Substring(Application.dataPath.Length).Replace('\\', '/');
+                results.Add(relPath);
+            }
+
+            results.Sort(StringComparer.OrdinalIgnoreCase);
+            return results;
+        }
+
+        private static void EnsureSpriteImportSettings(string assetPath, float defaultPpu, bool autoFitPpuForIncoming = false, bool isBackground = false)
+        {
+            TextureImporter importer = AssetImporter.GetAtPath(assetPath) as TextureImporter;
+            if (importer == null) return;
+
+            bool dirty = false;
+            if (importer.textureType != TextureImporterType.Sprite)
+            {
+                importer.textureType = TextureImporterType.Sprite;
+                dirty = true;
+            }
+
+            if (importer.spriteImportMode != SpriteImportMode.Single)
+            {
+                importer.spriteImportMode = SpriteImportMode.Single;
+                dirty = true;
+            }
+
+            if (!importer.alphaIsTransparency)
+            {
+                importer.alphaIsTransparency = true;
+                dirty = true;
+            }
+
+            if (importer.mipmapEnabled)
+            {
+                importer.mipmapEnabled = false;
+                dirty = true;
+            }
+
+            if (autoFitPpuForIncoming)
+            {
+                importer.GetSourceTextureWidthAndHeight(out int texW, out int texH);
+                if (texW > 0 && texH > 0)
+                {
+                    // Normaliza automáticamente cualquier resolución (512px, 1080p, etc.) al tamaño en mundo
+                    float targetPpu = isBackground ? Mathf.Max(10f, texH / 10f) : Mathf.Max(64f, Mathf.Max(texW, texH));
+                    if (!Mathf.Approximately(importer.spritePixelsPerUnit, targetPpu))
+                    {
+                        importer.spritePixelsPerUnit = targetPpu;
+                        dirty = true;
+                    }
+                }
+            }
+            else if (importer.spritePixelsPerUnit <= 0f)
+            {
+                importer.spritePixelsPerUnit = defaultPpu;
+                dirty = true;
+            }
+
+            if (dirty)
+            {
+                importer.SaveAndReimport();
+            }
+        }
+
+        private static void ApplyRegistryToExistingPrefabsAndLevels(ArtAssetRegistry registry)
+        {
+            UpdatePrefabSprite($"{PrefabsFolder}/Player_ImArixu.prefab", registry.playerImArixu);
+            UpdatePrefabSprite($"{PrefabsFolder}/Companion_Simba.prefab", registry.companionSimba);
+            UpdatePrefabSprite($"{PrefabsFolder}/Projectile_Ban.prefab", registry.attackBan);
+            UpdatePrefabSprite($"{PrefabsFolder}/Enemy_Helicopter.prefab", registry.enemyHelicopter);
+            UpdatePrefabSprite($"{PrefabsFolder}/Hazard_Falling.prefab", registry.fallingHazard);
+            UpdatePrefabSprite($"{PrefabsFolder}/Collectible_Coin.prefab", registry.coin);
+            UpdatePrefabSprite($"{PrefabsFolder}/Pickup_Heart.prefab", registry.heartPickup);
+
+            UpdateLevelBackground($"{LevelsFolder}/Level_01_DirectoTranquilo.asset", registry.backgroundLevel1);
+            UpdateLevelBackground($"{LevelsFolder}/Level_02_ChatDescontrolado.asset", registry.backgroundLevel2);
+            UpdateLevelBackground($"{LevelsFolder}/Level_03_CaosTotal.asset", registry.backgroundLevel3);
+
+            // Si GameScene está abierta, actualizamos también los sprites del HUD
+#if UNITY_6000_0_OR_NEWER
+            HUDController hud = UnityEngine.Object.FindFirstObjectByType<HUDController>();
+#else
+            HUDController hud = UnityEngine.Object.FindObjectOfType<HUDController>();
+#endif
+            if (hud != null)
+            {
+                hud.SetHeartSprites(registry.uiHeartFull, registry.uiHeartEmpty);
+                EditorUtility.SetDirty(hud);
+            }
+        }
+
+        private static void UpdatePrefabSprite(string prefabPath, Sprite sprite)
+        {
+            if (sprite == null || !File.Exists(prefabPath)) return;
+
+            GameObject root = PrefabUtility.LoadPrefabContents(prefabPath);
+            if (root == null) return;
+
+            try
+            {
+                SpriteRenderer sr = root.GetComponentInChildren<SpriteRenderer>();
+                if (sr != null && sr.sprite != sprite)
+                {
+                    sr.sprite = sprite;
+                    PrefabUtility.SaveAsPrefabAsset(root, prefabPath);
+                }
+            }
+            finally
+            {
+                PrefabUtility.UnloadPrefabContents(root);
+            }
+        }
+
+        private static void UpdateLevelBackground(string levelAssetPath, Sprite bgSprite)
+        {
+            if (bgSprite == null) return;
+            LevelConfig cfg = AssetDatabase.LoadAssetAtPath<LevelConfig>(levelAssetPath);
+            if (cfg != null && cfg.backgroundSprite != bgSprite)
+            {
+                cfg.backgroundSprite = bgSprite;
+                EditorUtility.SetDirty(cfg);
+            }
+        }
+
+        private static void EnsureFolderExists(string unityFolderPath)
+        {
+            string[] parts = unityFolderPath.Split('/');
+            string current = parts[0];
+            for (int i = 1; i < parts.Length; i++)
+            {
+                string next = $"{current}/{parts[i]}";
+                if (!AssetDatabase.IsValidFolder(next))
+                {
+                    AssetDatabase.CreateFolder(current, parts[i]);
+                }
+                current = next;
+            }
+        }
+    }
+}
+#endif

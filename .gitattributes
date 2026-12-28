@@ -1,0 +1,29 @@
+# Unity Smart Merge & line endings
+*.cs diff=csharp text eol=lf
+*.cginc text eol=lf
+*.shader text eol=lf
+*.hlsl text eol=lf
+*.json text eol=lf
+*.md text eol=lf
+*.txt text eol=lf
+
+# Unity YAML assets
+*.unity binary merge=unityyamlmerge
+*.prefab binary merge=unityyamlmerge
+*.asset binary merge=unityyamlmerge
+*.mat binary merge=unityyamlmerge
+*.controller binary merge=unityyamlmerge
+*.anim binary merge=unityyamlmerge
+*.meta text eol=lf
+
+# Binary media
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.webp binary
+*.psd binary
+*.wav binary
+*.mp3 binary
+*.ogg binary
+*.ttf binary
+*.otf binary

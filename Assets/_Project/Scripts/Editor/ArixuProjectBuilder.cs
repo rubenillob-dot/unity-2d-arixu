@@ -1,0 +1,985 @@
+#if UNITY_EDITOR
+using System.Collections.Generic;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.SceneManagement;
+using UnityEngine.UI;
+using Arixu.Core;
+using Arixu.Data;
+using Arixu.Gameplay;
+using Arixu.Player;
+using Arixu.UI;
+
+namespace Arixu.EditorTools
+{
+    /// <summary>
+    /// Herramienta de Editor todo-en-uno para Unity 2D Arixu:
+    /// Configura Tags/Layers/Physics2D, crea los LevelConfig, genera todos los Prefabs
+    /// y monta las 3 escenas base (MainMenu, GameScene, GameOver) completamente conectadas.
+    /// </summary>
+    public static class ArixuProjectBuilder
+    {
+        private const string PrefabsFolder = "Assets/_Project/Prefabs";
+        private const string ScenesFolder = "Assets/_Project/Scenes";
+        private const string LevelsFolder = "Assets/_Project/ScriptableObjects/Levels";
+
+        private struct PrefabBundle
+        {
+            public GameObject Player;
+            public GameObject Simba;
+            public BanProjectile2D BanProjectile;
+            public Collectible Coin;
+            public Collectible HeartPickup;
+            public FallingHazard Hazard;
+            public FlyingEnemy Helicopter;
+        }
+
+        [MenuItem("Tools/Arixu/2. Build Base Project (Prefabs + Levels + Scenes)", false, 20)]
+        public static void BuildCompleteBaseProject()
+        {
+            EnsureFolderExists(PrefabsFolder);
+            EnsureFolderExists(ScenesFolder);
+            EnsureFolderExists(LevelsFolder);
+
+            ConfigurePlayerSettings();
+            EnsureTagsAndLayers();
+            ConfigurePhysics2DMatrix();
+
+            ArtAssetRegistry art = ArixuIncomingArtImporter.SyncIncomingArt(false);
+            List<LevelConfig> levels = BuildOrUpdateLevelConfigs(art);
+            PrefabBundle prefabs = BuildOrUpdatePrefabs(art);
+
+            string mainMenuPath = $"{ScenesFolder}/{GameTagsAndLayers.SceneMainMenu}.unity";
+            string gameScenePath = $"{ScenesFolder}/{GameTagsAndLayers.SceneGame}.unity";
+            string gameOverPath = $"{ScenesFolder}/{GameTagsAndLayers.SceneGameOver}.unity";
+
+            BuildMainMenuScene(mainMenuPath, art, levels);
+            BuildGameOverScene(gameOverPath, art);
+            BuildGameScene(gameScenePath, art, levels, prefabs);
+
+            RegisterBuildSettings(mainMenuPath, gameScenePath, gameOverPath);
+
+            AssetDatabase.SaveAssets();
+            AssetDatabase.Refresh();
+
+            EditorSceneManager.OpenScene(gameScenePath, OpenSceneMode.Single);
+            Debug.Log("[Arixu Builder] ¡Proyecto base generado con éxito! Escenas MainMenu, GameScene y GameOver listas. Pulsa Play para probar.");
+        }
+
+        [MenuItem("Tools/Arixu/3. Rebuild GameScene Only", false, 30)]
+        public static void RebuildGameSceneOnly()
+        {
+            EnsureTagsAndLayers();
+            ConfigurePhysics2DMatrix();
+
+            ArtAssetRegistry art = ArixuIncomingArtImporter.SyncIncomingArt(false);
+            List<LevelConfig> levels = BuildOrUpdateLevelConfigs(art);
+            PrefabBundle prefabs = BuildOrUpdatePrefabs(art);
+
+            string gameScenePath = $"{ScenesFolder}/{GameTagsAndLayers.SceneGame}.unity";
+            BuildGameScene(gameScenePath, art, levels, prefabs);
+
+            AssetDatabase.SaveAssets();
+            EditorSceneManager.OpenScene(gameScenePath, OpenSceneMode.Single);
+            Debug.Log("[Arixu Builder] GameScene reconstruida y abierta.");
+        }
+
+        private static void ConfigurePlayerSettings()
+        {
+            PlayerSettings.companyName = "ImArixu";
+            PlayerSettings.productName = "Unity 2D Arixu";
+            PlayerSettings.defaultScreenWidth = 1920;
+            PlayerSettings.defaultScreenHeight = 1080;
+            PlayerSettings.fullScreenMode = FullScreenMode.Windowed;
+            PlayerSettings.runInBackground = true;
+        }
+
+        private static void EnsureTagsAndLayers()
+        {
+            UnityEngine.Object[] tagAssets = AssetDatabase.LoadAllAssetsAtPath("ProjectSettings/TagManager.asset");
+            if (tagAssets == null || tagAssets.Length == 0) return;
+
+            SerializedObject tagManager = new SerializedObject(tagAssets[0]);
+
+            // Tags
+            SerializedProperty tagsProp = tagManager.FindProperty("tags");
+            string[] requiredTags =
+            {
+                GameTagsAndLayers.TagHazard,
+                GameTagsAndLayers.TagCollectible,
+                GameTagsAndLayers.TagFlyingEnemy,
+                GameTagsAndLayers.TagPlayerProjectile,
+                GameTagsAndLayers.TagGround,
+                GameTagsAndLayers.TagWall,
+                GameTagsAndLayers.TagHealthPickup
+            };
+
+            foreach (string tag in requiredTags)
+            {
+                AddTagIfMissing(tagsProp, tag);
+            }
+
+            // User Layers 6..12
+            SerializedProperty layersProp = tagManager.FindProperty("layers");
+            SetLayerSlot(layersProp, 6, GameTagsAndLayers.LayerGround);
+            SetLayerSlot(layersProp, 7, GameTagsAndLayers.LayerPlayer);
+            SetLayerSlot(layersProp, 8, GameTagsAndLayers.LayerHazard);
+            SetLayerSlot(layersProp, 9, GameTagsAndLayers.LayerCollectible);
+            SetLayerSlot(layersProp, 10, GameTagsAndLayers.LayerProjectile);
+            SetLayerSlot(layersProp, 11, GameTagsAndLayers.LayerWall);
+            SetLayerSlot(layersProp, 12, GameTagsAndLayers.LayerFlyingEnemy);
+
+            tagManager.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        private static void AddTagIfMissing(SerializedProperty tagsProp, string tag)
+        {
+            for (int i = 0; i < tagsProp.arraySize; i++)
+            {
+                if (tagsProp.GetArrayElementAtIndex(i).stringValue == tag) return;
+            }
+
+            int index = tagsProp.arraySize;
+            tagsProp.InsertArrayElementAtIndex(index);
+            tagsProp.GetArrayElementAtIndex(index).stringValue = tag;
+        }
+
+        private static void SetLayerSlot(SerializedProperty layersProp, int slotIndex, string layerName)
+        {
+            if (layersProp == null || slotIndex >= layersProp.arraySize) return;
+            SerializedProperty slot = layersProp.GetArrayElementAtIndex(slotIndex);
+            if (string.IsNullOrEmpty(slot.stringValue))
+            {
+                slot.stringValue = layerName;
+            }
+        }
+
+        private static void ConfigurePhysics2DMatrix()
+        {
+            int ground = LayerMask.NameToLayer(GameTagsAndLayers.LayerGround);
+            int player = LayerMask.NameToLayer(GameTagsAndLayers.LayerPlayer);
+            int hazard = LayerMask.NameToLayer(GameTagsAndLayers.LayerHazard);
+            int collectible = LayerMask.NameToLayer(GameTagsAndLayers.LayerCollectible);
+            int projectile = LayerMask.NameToLayer(GameTagsAndLayers.LayerProjectile);
+            int wall = LayerMask.NameToLayer(GameTagsAndLayers.LayerWall);
+            int flying = LayerMask.NameToLayer(GameTagsAndLayers.LayerFlyingEnemy);
+
+            IgnoreSafe(projectile, player);
+            IgnoreSafe(projectile, collectible);
+            IgnoreSafe(projectile, ground);
+            IgnoreSafe(projectile, wall);
+            IgnoreSafe(projectile, projectile);
+
+            IgnoreSafe(hazard, hazard);
+            IgnoreSafe(hazard, collectible);
+            IgnoreSafe(hazard, wall);
+            IgnoreSafe(hazard, flying);
+
+            IgnoreSafe(collectible, collectible);
+            IgnoreSafe(collectible, wall);
+            IgnoreSafe(collectible, flying);
+            IgnoreSafe(collectible, ground);
+
+            IgnoreSafe(flying, flying);
+            IgnoreSafe(flying, wall);
+            IgnoreSafe(flying, ground);
+        }
+
+        private static void IgnoreSafe(int layerA, int layerB)
+        {
+            if (layerA >= 0 && layerB >= 0)
+            {
+                Physics2D.IgnoreLayerCollision(layerA, layerB, true);
+            }
+        }
+
+        private static List<LevelConfig> BuildOrUpdateLevelConfigs(ArtAssetRegistry art)
+        {
+            var list = new List<LevelConfig>
+            {
+                CreateOrUpdateLevel(
+                    $"{LevelsFolder}/Level_01_DirectoTranquilo.asset",
+                    1, "Directo Tranquilo", art.backgroundLevel1, Color.white, Color.white,
+                    150, 1.15f, 0.70f, 4.4f, 3.3f, 3.6f, 1, false,
+                    48f, 36f, 12f, 8f, 10, 15, 30),
+
+                CreateOrUpdateLevel(
+                    $"{LevelsFolder}/Level_02_ChatDescontrolado.asset",
+                    2, "Chat Descontrolado", art.backgroundLevel2, Color.white, new Color(0.95f, 0.85f, 1f),
+                    400, 0.90f, 0.52f, 5.6f, 3.9f, 4.5f, 2, true,
+                    42f, 42f, 18f, 9f, 15, 20, 40),
+
+                CreateOrUpdateLevel(
+                    $"{LevelsFolder}/Level_03_CaosTotal.asset",
+                    3, "Caos Total en Stream", art.backgroundLevel3, Color.white, new Color(1f, 0.82f, 0.78f),
+                    750, 0.72f, 0.38f, 6.8f, 4.5f, 5.4f, 3, true,
+                    38f, 46f, 24f, 10f, 20, 25, 50)
+            };
+
+            return list;
+        }
+
+        private static LevelConfig CreateOrUpdateLevel(
+            string assetPath,
+            int number,
+            string displayName,
+            Sprite bg,
+            Color bgTint,
+            Color groundTint,
+            int targetScore,
+            float spawnInterval,
+            float minSpawnInterval,
+            float hazardSpeed,
+            float collectibleSpeed,
+            float flyingSpeed,
+            int maxFlying,
+            bool flyingDrops,
+            float coinW,
+            float hazardW,
+            float flyingW,
+            float heartW,
+            int coinPts,
+            int hazardPts,
+            int flyingPts)
+        {
+            LevelConfig cfg = AssetDatabase.LoadAssetAtPath<LevelConfig>(assetPath);
+            if (cfg == null)
+            {
+                cfg = ScriptableObject.CreateInstance<LevelConfig>();
+                AssetDatabase.CreateAsset(cfg, assetPath);
+            }
+
+            cfg.levelNumber = number;
+            cfg.levelName = displayName;
+            cfg.backgroundSprite = bg;
+            cfg.backgroundTint = bgTint;
+            cfg.groundTint = groundTint;
+            cfg.useTimeGoal = false;
+            cfg.targetScoreToAdvance = targetScore;
+            cfg.durationSeconds = 45f;
+            cfg.spawnInterval = spawnInterval;
+            cfg.minSpawnInterval = minSpawnInterval;
+            cfg.hazardFallSpeed = hazardSpeed;
+            cfg.collectibleFallSpeed = collectibleSpeed;
+            cfg.flyingEnemySpeed = flyingSpeed;
+            cfg.maxActiveFlyingEnemies = maxFlying;
+            cfg.flyingEnemyMinY = 1.1f;
+            cfg.flyingEnemyMaxY = 3.6f;
+            cfg.flyingEnemiesDropHazards = flyingDrops;
+            cfg.coinWeight = coinW;
+            cfg.hazardWeight = hazardW;
+            cfg.flyingEnemyWeight = flyingW;
+            cfg.heartPickupWeight = heartW;
+            cfg.coinPoints = coinPts;
+            cfg.hazardDestroyPoints = hazardPts;
+            cfg.flyingEnemyKillPoints = flyingPts;
+
+            EditorUtility.SetDirty(cfg);
+            return cfg;
+        }
+
+        private static PrefabBundle BuildOrUpdatePrefabs(ArtAssetRegistry art)
+        {
+            var bundle = new PrefabBundle();
+
+            // 1. Proyectil BAN
+            GameObject banGo = CreateSpriteObject("Projectile_Ban", art.attackBan, GameTagsAndLayers.SortingFX, 5, 0.85f);
+            banGo.tag = GameTagsAndLayers.TagPlayerProjectile;
+            SetLayerSafe(banGo, GameTagsAndLayers.LayerProjectile);
+            CircleCollider2D banCol = banGo.AddComponent<CircleCollider2D>();
+            banCol.isTrigger = true;
+            banCol.radius = 0.42f;
+            banGo.AddComponent<BanProjectile2D>();
+            GameObject banPrefabGo = SaveAndDestroyTempPrefab(banGo, $"{PrefabsFolder}/Projectile_Ban.prefab");
+            bundle.BanProjectile = banPrefabGo.GetComponent<BanProjectile2D>();
+
+            // 2. Jugador ImArixu
+            GameObject playerGo = CreateSpriteObject("Player_ImArixu", art.playerImArixu, GameTagsAndLayers.SortingPlayer, 10, 1.35f);
+            playerGo.tag = GameTagsAndLayers.TagPlayer;
+            SetLayerSafe(playerGo, GameTagsAndLayers.LayerPlayer);
+
+            Rigidbody2D playerRb = playerGo.AddComponent<Rigidbody2D>();
+            playerRb.gravityScale = 3.2f;
+            playerRb.freezeRotation = true;
+            playerRb.collisionDetectionMode = CollisionDetectionMode2D.Continuous;
+
+            BoxCollider2D playerCol = playerGo.AddComponent<BoxCollider2D>();
+            playerCol.size = new Vector2(0.88f, 1.32f);
+
+            GameObject groundCheck = new GameObject("GroundCheck");
+            groundCheck.transform.SetParent(playerGo.transform, false);
+            groundCheck.transform.localPosition = new Vector3(0f, -0.72f, 0f);
+
+            GameObject attackOrigin = new GameObject("AttackOrigin");
+            attackOrigin.transform.SetParent(playerGo.transform, false);
+            attackOrigin.transform.localPosition = new Vector3(0f, 0.82f, 0f);
+
+            PlayerController2D playerCtrl = playerGo.AddComponent<PlayerController2D>();
+            SerializedObject playerSo = new SerializedObject(playerCtrl);
+            playerSo.FindProperty("groundCheckPoint").objectReferenceValue = groundCheck.transform;
+            playerSo.FindProperty("attackOrigin").objectReferenceValue = attackOrigin.transform;
+            playerSo.FindProperty("banProjectilePrefab").objectReferenceValue = bundle.BanProjectile;
+            playerSo.FindProperty("spriteRenderer").objectReferenceValue = playerGo.GetComponent<SpriteRenderer>();
+            int groundLayerIdx = LayerMask.NameToLayer(GameTagsAndLayers.LayerGround);
+            if (groundLayerIdx >= 0)
+            {
+                playerSo.FindProperty("groundLayer").intValue = 1 << groundLayerIdx;
+            }
+            playerSo.ApplyModifiedPropertiesWithoutUndo();
+            bundle.Player = SaveAndDestroyTempPrefab(playerGo, $"{PrefabsFolder}/Player_ImArixu.prefab");
+
+            // 3. Compañero Simba
+            GameObject simbaGo = CreateSpriteObject("Companion_Simba", art.companionSimba, GameTagsAndLayers.SortingPlayer, 8, 0.95f);
+            CircleCollider2D simbaCol = simbaGo.AddComponent<CircleCollider2D>();
+            simbaCol.isTrigger = true;
+            simbaCol.radius = 0.45f;
+            simbaGo.AddComponent<SimbaCompanion2D>();
+            bundle.Simba = SaveAndDestroyTempPrefab(simbaGo, $"{PrefabsFolder}/Companion_Simba.prefab");
+
+            // 4. Moneda Coleccionable
+            GameObject coinGo = CreateSpriteObject("Collectible_Coin", art.coin, GameTagsAndLayers.SortingGameplay, 4, 0.8f);
+            coinGo.tag = GameTagsAndLayers.TagCollectible;
+            SetLayerSafe(coinGo, GameTagsAndLayers.LayerCollectible);
+            CircleCollider2D coinCol = coinGo.AddComponent<CircleCollider2D>();
+            coinCol.isTrigger = true;
+            coinCol.radius = 0.4f;
+            Collectible coinComp = coinGo.AddComponent<Collectible>();
+            SerializedObject coinSo = new SerializedObject(coinComp);
+            coinSo.FindProperty("collectibleType").enumValueIndex = (int)CollectibleType.Coin;
+            coinSo.FindProperty("pointValue").intValue = 10;
+            coinSo.ApplyModifiedPropertiesWithoutUndo();
+            bundle.Coin = SaveAndDestroyTempPrefab(coinGo, $"{PrefabsFolder}/Collectible_Coin.prefab").GetComponent<Collectible>();
+
+            // 5. Pickup Corazón (Vida Extra)
+            GameObject heartGo = CreateSpriteObject("Pickup_Heart", art.heartPickup, GameTagsAndLayers.SortingGameplay, 5, 0.85f);
+            heartGo.tag = GameTagsAndLayers.TagHealthPickup;
+            SetLayerSafe(heartGo, GameTagsAndLayers.LayerCollectible);
+            CircleCollider2D heartCol = heartGo.AddComponent<CircleCollider2D>();
+            heartCol.isTrigger = true;
+            heartCol.radius = 0.42f;
+            Collectible heartComp = heartGo.AddComponent<Collectible>();
+            SerializedObject heartSo = new SerializedObject(heartComp);
+            heartSo.FindProperty("collectibleType").enumValueIndex = (int)CollectibleType.ExtraLife;
+            heartSo.FindProperty("healAmount").intValue = 1;
+            heartSo.ApplyModifiedPropertiesWithoutUndo();
+            bundle.HeartPickup = SaveAndDestroyTempPrefab(heartGo, $"{PrefabsFolder}/Pickup_Heart.prefab").GetComponent<Collectible>();
+
+            // 6. Peligro Cayendo
+            GameObject hazardGo = CreateSpriteObject("Hazard_Falling", art.fallingHazard, GameTagsAndLayers.SortingGameplay, 6, 0.9f);
+            hazardGo.tag = GameTagsAndLayers.TagHazard;
+            SetLayerSafe(hazardGo, GameTagsAndLayers.LayerHazard);
+            CircleCollider2D hazardCol = hazardGo.AddComponent<CircleCollider2D>();
+            hazardCol.isTrigger = true;
+            hazardCol.radius = 0.42f;
+            hazardGo.AddComponent<FallingHazard>();
+            bundle.Hazard = SaveAndDestroyTempPrefab(hazardGo, $"{PrefabsFolder}/Hazard_Falling.prefab").GetComponent<FallingHazard>();
+
+            // 7. Enemigo Volador (Helicóptero)
+            GameObject heliGo = CreateSpriteObject("Enemy_Helicopter", art.enemyHelicopter, GameTagsAndLayers.SortingGameplay, 7, 1.35f);
+            heliGo.tag = GameTagsAndLayers.TagFlyingEnemy;
+            SetLayerSafe(heliGo, GameTagsAndLayers.LayerFlyingEnemy);
+            BoxCollider2D heliCol = heliGo.AddComponent<BoxCollider2D>();
+            heliCol.isTrigger = true;
+            heliCol.size = new Vector2(1.25f, 0.72f);
+            heliGo.AddComponent<FlyingEnemy>();
+            bundle.Helicopter = SaveAndDestroyTempPrefab(heliGo, $"{PrefabsFolder}/Enemy_Helicopter.prefab").GetComponent<FlyingEnemy>();
+
+            return bundle;
+        }
+
+        private static void BuildMainMenuScene(string scenePath, ArtAssetRegistry art, List<LevelConfig> levels)
+        {
+            Scene scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+
+            CreateMainCamera();
+            CreateEventSystem();
+            CreateGameManagerObject(levels);
+
+            Canvas canvas = CreateUiCanvas("MainMenu_Canvas");
+            CreateFullScreenImage(canvas.transform, "Background", art.backgroundLevel1, new Color(0.75f, 0.75f, 0.85f, 1f));
+
+            // Tarjeta central
+            RectTransform card = CreatePanel(canvas.transform, "MenuCard", new Vector2(920, 720), new Color(0.07f, 0.08f, 0.16f, 0.86f));
+
+            // Previsualización de ImArixu y Simba
+            if (art.playerImArixu != null)
+            {
+                Image arixuImg = CreateUiImage(card, "Preview_Arixu", art.playerImArixu, new Vector2(-300, 170), new Vector2(160, 200));
+                arixuImg.preserveAspect = true;
+            }
+            if (art.companionSimba != null)
+            {
+                Image simbaImg = CreateUiImage(card, "Preview_Simba", art.companionSimba, new Vector2(300, 150), new Vector2(150, 130));
+                simbaImg.preserveAspect = true;
+            }
+
+            CreateText(card, "TitleText", "IMARIXU\nARCADE 2D", 64, FontStyle.Bold, Color.white, new Vector2(0, 185), new Vector2(560, 180));
+            Text highScoreTxt = CreateText(card, "HighScoreText", "RÉCORD: 0  |  MEJOR NIVEL: 1", 30, FontStyle.Bold, new Color(1f, 0.85f, 0.28f), new Vector2(0, 40), new Vector2(760, 60));
+
+            CreateText(card, "ControlsText",
+                "CONTROLES:\nA / D o Flechas: Mover   |   Espacio / W: Saltar\nJ / Click / Shift: Lanzar BAN   |   P / Esc: Pausa",
+                24, FontStyle.Normal, new Color(0.85f, 0.9f, 1f), new Vector2(0, -45), new Vector2(820, 95));
+
+            Button playBtn = CreateButton(card, "PlayButton", "JUGAR", new Vector2(0, -165), new Vector2(360, 82), new Color(0.58f, 0.22f, 0.92f));
+            Button quitBtn = CreateButton(card, "QuitButton", "SALIR", new Vector2(0, -265), new Vector2(260, 64), new Color(0.28f, 0.32f, 0.44f));
+
+            MainMenuController ctrl = canvas.gameObject.AddComponent<MainMenuController>();
+            SerializedObject so = new SerializedObject(ctrl);
+            so.FindProperty("highScoreText").objectReferenceValue = highScoreTxt;
+            so.FindProperty("playButton").objectReferenceValue = playBtn;
+            so.FindProperty("quitButton").objectReferenceValue = quitBtn;
+            so.ApplyModifiedPropertiesWithoutUndo();
+
+            EditorSceneManager.SaveScene(scene, scenePath);
+        }
+
+        private static void BuildGameOverScene(string scenePath, ArtAssetRegistry art)
+        {
+            Scene scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+
+            CreateMainCamera();
+            CreateEventSystem();
+
+            Canvas canvas = CreateUiCanvas("GameOver_Canvas");
+            CreateFullScreenImage(canvas.transform, "Background", art.backgroundLevel3, new Color(0.55f, 0.35f, 0.4f, 1f));
+
+            RectTransform card = CreatePanel(canvas.transform, "GameOverCard", new Vector2(820, 640), new Color(0.08f, 0.05f, 0.12f, 0.9f));
+
+            CreateText(card, "TitleText", "GAME OVER", 72, FontStyle.Bold, new Color(1f, 0.32f, 0.42f), new Vector2(0, 210), new Vector2(680, 100));
+
+            GameObject badgeObj = CreateText(card, "NewRecordBadge", "¡NUEVO RÉCORD!", 34, FontStyle.Bold, new Color(1f, 0.85f, 0.15f), new Vector2(0, 125), new Vector2(520, 56)).gameObject;
+            badgeObj.SetActive(false);
+
+            Text finalScoreTxt = CreateText(card, "FinalScoreText", "PUNTUACIÓN FINAL: 0", 40, FontStyle.Bold, Color.white, new Vector2(0, 45), new Vector2(700, 65));
+            Text highScoreTxt = CreateText(card, "HighScoreText", "RÉCORD: 0", 32, FontStyle.Bold, new Color(1f, 0.86f, 0.32f), new Vector2(0, -20), new Vector2(700, 55));
+            Text levelTxt = CreateText(card, "LevelReachedText", "NIVEL ALCANZADO: 1", 28, FontStyle.Normal, new Color(0.82f, 0.88f, 1f), new Vector2(0, -75), new Vector2(700, 48));
+
+            Button retryBtn = CreateButton(card, "RetryButton", "REINTENTAR", new Vector2(-170, -195), new Vector2(300, 78), new Color(0.92f, 0.25f, 0.48f));
+            Button menuBtn = CreateButton(card, "MainMenuButton", "MENÚ PRINCIPAL", new Vector2(170, -195), new Vector2(300, 78), new Color(0.28f, 0.34f, 0.48f));
+
+            GameOverController ctrl = canvas.gameObject.AddComponent<GameOverController>();
+            SerializedObject so = new SerializedObject(ctrl);
+            so.FindProperty("finalScoreText").objectReferenceValue = finalScoreTxt;
+            so.FindProperty("highScoreText").objectReferenceValue = highScoreTxt;
+            so.FindProperty("levelReachedText").objectReferenceValue = levelTxt;
+            so.FindProperty("newRecordBadge").objectReferenceValue = badgeObj;
+            so.FindProperty("retryButton").objectReferenceValue = retryBtn;
+            so.FindProperty("mainMenuButton").objectReferenceValue = menuBtn;
+            so.ApplyModifiedPropertiesWithoutUndo();
+
+            EditorSceneManager.SaveScene(scene, scenePath);
+        }
+
+        private static void BuildGameScene(string scenePath, ArtAssetRegistry art, List<LevelConfig> levels, PrefabBundle prefabs)
+        {
+            Scene scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+
+            CreateMainCamera();
+            CreateEventSystem();
+            CreateGameManagerObject(levels);
+
+            // 1. Fondo a pantalla completa (cámara ortográfica 16:9 -> 17.78 x 10 unidades)
+            GameObject bgObj = new GameObject("Background");
+            bgObj.transform.position = new Vector3(0f, 0f, 5f);
+            SpriteRenderer bgSr = bgObj.AddComponent<SpriteRenderer>();
+            bgSr.sprite = art.backgroundLevel1;
+            bgSr.sortingLayerName = GameTagsAndLayers.SortingBackground;
+            bgSr.sortingOrder = -10;
+            FitSpriteToCameraView(bgObj.transform, bgSr, 18.2f, 10.4f);
+
+            // 2. Suelo y límites laterales
+            GameObject envRoot = new GameObject("Environment");
+
+            GameObject groundObj = new GameObject("Ground");
+            groundObj.transform.SetParent(envRoot.transform, false);
+            groundObj.transform.position = new Vector3(0f, -4.55f, 0f);
+            groundObj.tag = GameTagsAndLayers.TagGround;
+            SetLayerSafe(groundObj, GameTagsAndLayers.LayerGround);
+            SpriteRenderer groundSr = groundObj.AddComponent<SpriteRenderer>();
+            groundSr.sprite = art.ground;
+            groundSr.sortingLayerName = GameTagsAndLayers.SortingEnvironment;
+            groundSr.sortingOrder = 0;
+            groundObj.transform.localScale = new Vector3(8.0f, 1.5f, 1f);
+            BoxCollider2D groundCol = groundObj.AddComponent<BoxCollider2D>();
+            groundCol.size = new Vector2(2.56f, 0.64f);
+
+            CreateSideWall(envRoot.transform, "Wall_Left", new Vector3(-9.35f, 0f, 0f));
+            CreateSideWall(envRoot.transform, "Wall_Right", new Vector3(9.35f, 0f, 0f));
+
+            // 3. Instancias del Jugador y Simba
+            GameObject playerInstance = (GameObject)PrefabUtility.InstantiatePrefab(prefabs.Player);
+            playerInstance.transform.position = new Vector3(0f, -3.35f, 0f);
+
+            GameObject simbaInstance = (GameObject)PrefabUtility.InstantiatePrefab(prefabs.Simba);
+            simbaInstance.transform.position = new Vector3(-1.45f, -3.62f, 0f);
+            SimbaCompanion2D simbaComp = simbaInstance.GetComponent<SimbaCompanion2D>();
+            if (simbaComp != null)
+            {
+                SerializedObject simbaSo = new SerializedObject(simbaComp);
+                simbaSo.FindProperty("playerTarget").objectReferenceValue = playerInstance.GetComponent<PlayerController2D>();
+                simbaSo.FindProperty("groundY").floatValue = -3.62f;
+                simbaSo.ApplyModifiedPropertiesWithoutUndo();
+            }
+
+            // 4. SpawnerController
+            GameObject spawnerObj = new GameObject("SpawnerController");
+            AudioSource musicSource = spawnerObj.AddComponent<AudioSource>();
+            musicSource.playOnAwake = false;
+            musicSource.loop = true;
+            musicSource.volume = 0.45f;
+
+            SpawnerController spawner = spawnerObj.AddComponent<SpawnerController>();
+            SerializedObject spawnerSo = new SerializedObject(spawner);
+            spawnerSo.FindProperty("coinPrefab").objectReferenceValue = prefabs.Coin;
+            spawnerSo.FindProperty("fallingHazardPrefab").objectReferenceValue = prefabs.Hazard;
+            spawnerSo.FindProperty("flyingEnemyPrefab").objectReferenceValue = prefabs.Helicopter;
+            spawnerSo.FindProperty("heartPickupPrefab").objectReferenceValue = prefabs.HeartPickup;
+            spawnerSo.FindProperty("backgroundRenderer").objectReferenceValue = bgSr;
+            spawnerSo.FindProperty("groundRenderer").objectReferenceValue = groundSr;
+            spawnerSo.FindProperty("musicSource").objectReferenceValue = musicSource;
+            spawnerSo.ApplyModifiedPropertiesWithoutUndo();
+
+            // 5. HUD completo 1920x1080
+            BuildGameHud(art);
+
+            EditorSceneManager.SaveScene(scene, scenePath);
+        }
+
+        private static void BuildGameHud(ArtAssetRegistry art)
+        {
+            Canvas canvas = CreateUiCanvas("HUD_Canvas");
+            HUDController hud = canvas.gameObject.AddComponent<HUDController>();
+
+            // Barra superior
+            RectTransform topBar = CreateAnchoredPanel(canvas.transform, "TopHUD",
+                new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f),
+                new Vector2(0f, 0f), new Vector2(0f, 122f), new Color(0.05f, 0.06f, 0.14f, 0.72f));
+
+            // 3 Corazones (izquierda)
+            var hearts = new List<Image>();
+            for (int i = 0; i < 3; i++)
+            {
+                Image heart = CreateUiImage(topBar, $"Heart_{i + 1}", art.uiHeartFull, new Vector2(72f + i * 82f, 0f), new Vector2(68f, 68f));
+                RectTransform hrt = heart.rectTransform;
+                hrt.anchorMin = new Vector2(0f, 0.5f);
+                hrt.anchorMax = new Vector2(0f, 0.5f);
+                hrt.pivot = new Vector2(0.5f, 0.5f);
+                hrt.anchoredPosition = new Vector2(72f + i * 82f, 0f);
+                heart.preserveAspect = true;
+                hearts.Add(heart);
+            }
+
+            // Nivel y Barra de Progreso (centro)
+            Text levelTxt = CreateText(topBar, "LevelText", "NIVEL 1 · Directo Tranquilo", 30, FontStyle.Bold, Color.white, new Vector2(0f, 22f), new Vector2(680f, 44f));
+            Slider progressSlider = CreateProgressSlider(topBar, "LevelProgressSlider", new Vector2(0f, -24f), new Vector2(520f, 22f));
+
+            // Puntos y Récord (derecha)
+            Text scoreTxt = CreateText(topBar, "ScoreText", "PUNTOS: 0", 34, FontStyle.Bold, new Color(1f, 0.88f, 0.25f), Vector2.zero, new Vector2(360f, 46f));
+            scoreTxt.alignment = TextAnchor.MiddleRight;
+            scoreTxt.rectTransform.anchorMin = new Vector2(1f, 0.5f);
+            scoreTxt.rectTransform.anchorMax = new Vector2(1f, 0.5f);
+            scoreTxt.rectTransform.pivot = new Vector2(1f, 0.5f);
+            scoreTxt.rectTransform.anchoredPosition = new Vector2(-36f, 22f);
+
+            Text highScoreTxt = CreateText(topBar, "HighScoreText", "RÉCORD: 0", 24, FontStyle.Bold, new Color(0.82f, 0.88f, 1f), Vector2.zero, new Vector2(360f, 36f));
+            highScoreTxt.alignment = TextAnchor.MiddleRight;
+            highScoreTxt.rectTransform.anchorMin = new Vector2(1f, 0.5f);
+            highScoreTxt.rectTransform.anchorMax = new Vector2(1f, 0.5f);
+            highScoreTxt.rectTransform.pivot = new Vector2(1f, 0.5f);
+            highScoreTxt.rectTransform.anchoredPosition = new Vector2(-36f, -24f);
+
+            // Indicador de ataque BAN (esquina inferior derecha)
+            RectTransform banBox = CreateAnchoredPanel(canvas.transform, "BanCooldownBox",
+                new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(1f, 0f),
+                new Vector2(-28f, 22f), new Vector2(320f, 64f), new Color(0.06f, 0.07f, 0.15f, 0.8f));
+
+            GameObject banFillObj = new GameObject("BanFill");
+            banFillObj.transform.SetParent(banBox, false);
+            Image banFillImg = banFillObj.AddComponent<Image>();
+            banFillImg.sprite = AssetDatabase.GetBuiltinExtraResource<Sprite>("UI/Skin/UISprite.psd");
+            banFillImg.type = Image.Type.Filled;
+            banFillImg.fillMethod = Image.FillMethod.Horizontal;
+            banFillImg.fillAmount = 1f;
+            banFillImg.color = new Color(0.93f, 0.27f, 0.48f);
+            RectTransform banFillRt = banFillImg.rectTransform;
+            banFillRt.anchorMin = new Vector2(0f, 0f);
+            banFillRt.anchorMax = new Vector2(1f, 0.28f);
+            banFillRt.offsetMin = new Vector2(8f, 6f);
+            banFillRt.offsetMax = new Vector2(-8f, 0f);
+
+            Text banStatusTxt = CreateText(banBox, "BanStatusText", "BAN LISTO [J / CLICK]", 21, FontStyle.Bold, Color.white, new Vector2(0f, 8f), new Vector2(300f, 34f));
+
+            // Panel Nivel Completado
+            RectTransform lvlPanel = CreatePanel(canvas.transform, "LevelCompletePanel", new Vector2(720f, 360f), new Color(0.08f, 0.06f, 0.18f, 0.94f));
+            Text lvlCompleteTitle = CreateText(lvlPanel, "LevelCompleteTitle", "¡NIVEL 1 SUPERADO!", 48, FontStyle.Bold, new Color(0.35f, 0.96f, 0.62f), new Vector2(0f, 70f), new Vector2(640f, 80f));
+            Button nextLvlBtn = CreateButton(lvlPanel, "NextLevelButton", "SIGUIENTE NIVEL", new Vector2(0f, -65f), new Vector2(360f, 80f), new Color(0.58f, 0.22f, 0.92f));
+            lvlPanel.gameObject.SetActive(false);
+
+            // Panel Pausa
+            RectTransform pausePanel = CreatePanel(canvas.transform, "PausePanel", new Vector2(560f, 460f), new Color(0.06f, 0.07f, 0.14f, 0.94f));
+            CreateText(pausePanel, "PauseTitle", "PAUSA", 54, FontStyle.Bold, Color.white, new Vector2(0f, 150f), new Vector2(460f, 70f));
+            Button resumeBtn = CreateButton(pausePanel, "ResumeButton", "REANUDAR", new Vector2(0f, 45f), new Vector2(320f, 70f), new Color(0.2f, 0.72f, 0.48f));
+            Button pauseRetryBtn = CreateButton(pausePanel, "PauseRetryButton", "REINTENTAR", new Vector2(0f, -45f), new Vector2(320f, 70f), new Color(0.58f, 0.22f, 0.92f));
+            Button pauseMenuBtn = CreateButton(pausePanel, "PauseMenuButton", "MENÚ PRINCIPAL", new Vector2(0f, -135f), new Vector2(320f, 70f), new Color(0.3f, 0.35f, 0.48f));
+            pausePanel.gameObject.SetActive(false);
+
+            // Panel Game Over (Fallback)
+            RectTransform goPanel = CreatePanel(canvas.transform, "GameOverFallbackPanel", new Vector2(680f, 430f), new Color(0.12f, 0.04f, 0.08f, 0.94f));
+            CreateText(goPanel, "GOTitle", "GAME OVER", 58, FontStyle.Bold, new Color(1f, 0.32f, 0.42f), new Vector2(0f, 130f), new Vector2(560f, 80f));
+            Text goSummaryTxt = CreateText(goPanel, "GOSummary", "PUNTUACIÓN: 0\nRÉCORD: 0", 30, FontStyle.Bold, Color.white, new Vector2(0f, 30f), new Vector2(560f, 95f));
+            Button goRetryBtn = CreateButton(goPanel, "GORetryButton", "REINTENTAR", new Vector2(-150f, -110f), new Vector2(260f, 72f), new Color(0.92f, 0.25f, 0.48f));
+            Button goMenuBtn = CreateButton(goPanel, "GOMenuButton", "MENÚ", new Vector2(150f, -110f), new Vector2(260f, 72f), new Color(0.3f, 0.35f, 0.48f));
+            goPanel.gameObject.SetActive(false);
+
+            // Conectar todo al HUDController
+            SerializedObject hudSo = new SerializedObject(hud);
+            SerializedProperty heartsProp = hudSo.FindProperty("heartImages");
+            heartsProp.arraySize = hearts.Count;
+            for (int i = 0; i < hearts.Count; i++)
+            {
+                heartsProp.GetArrayElementAtIndex(i).objectReferenceValue = hearts[i];
+            }
+
+            hudSo.FindProperty("heartFullSprite").objectReferenceValue = art.uiHeartFull;
+            hudSo.FindProperty("heartEmptySprite").objectReferenceValue = art.uiHeartEmpty;
+            hudSo.FindProperty("scoreText").objectReferenceValue = scoreTxt;
+            hudSo.FindProperty("highScoreText").objectReferenceValue = highScoreTxt;
+            hudSo.FindProperty("levelText").objectReferenceValue = levelTxt;
+            hudSo.FindProperty("banStatusText").objectReferenceValue = banStatusTxt;
+            hudSo.FindProperty("levelProgressSlider").objectReferenceValue = progressSlider;
+            hudSo.FindProperty("banCooldownFill").objectReferenceValue = banFillImg;
+            hudSo.FindProperty("levelCompletePanel").objectReferenceValue = lvlPanel.gameObject;
+            hudSo.FindProperty("levelCompleteTitleText").objectReferenceValue = lvlCompleteTitle;
+            hudSo.FindProperty("nextLevelButton").objectReferenceValue = nextLvlBtn;
+            hudSo.FindProperty("pausePanel").objectReferenceValue = pausePanel.gameObject;
+            hudSo.FindProperty("resumeButton").objectReferenceValue = resumeBtn;
+            hudSo.FindProperty("pauseRetryButton").objectReferenceValue = pauseRetryBtn;
+            hudSo.FindProperty("pauseMenuButton").objectReferenceValue = pauseMenuBtn;
+            hudSo.FindProperty("gameOverPanel").objectReferenceValue = goPanel.gameObject;
+            hudSo.FindProperty("gameOverSummaryText").objectReferenceValue = goSummaryTxt;
+            hudSo.FindProperty("gameOverRetryButton").objectReferenceValue = goRetryBtn;
+            hudSo.FindProperty("gameOverMenuButton").objectReferenceValue = goMenuBtn;
+            hudSo.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        private static void CreateMainCamera()
+        {
+            GameObject camObj = new GameObject("Main Camera");
+            camObj.tag = "MainCamera";
+            camObj.transform.position = new Vector3(0f, 0f, -10f);
+
+            Camera cam = camObj.AddComponent<Camera>();
+            cam.orthographic = true;
+            cam.orthographicSize = 5f;
+            cam.clearFlags = CameraClearFlags.SolidColor;
+            cam.backgroundColor = new Color(0.08f, 0.07f, 0.16f);
+
+            camObj.AddComponent<AudioListener>();
+            camObj.AddComponent<AspectRatioCamera2D>();
+            camObj.AddComponent<CameraShake2D>();
+        }
+
+        private static void CreateEventSystem()
+        {
+            GameObject esObj = new GameObject("EventSystem");
+            esObj.AddComponent<EventSystem>();
+            esObj.AddComponent<StandaloneInputModule>();
+        }
+
+        private static void CreateGameManagerObject(List<LevelConfig> levels)
+        {
+            GameObject gmObj = new GameObject("GameManager");
+            GameManager gm = gmObj.AddComponent<GameManager>();
+            gm.SetLevels(levels);
+
+            SerializedObject so = new SerializedObject(gm);
+            SerializedProperty levelsProp = so.FindProperty("levels");
+            levelsProp.arraySize = levels.Count;
+            for (int i = 0; i < levels.Count; i++)
+            {
+                levelsProp.GetArrayElementAtIndex(i).objectReferenceValue = levels[i];
+            }
+            so.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        private static void CreateSideWall(Transform parent, string name, Vector3 pos)
+        {
+            GameObject wall = new GameObject(name);
+            wall.transform.SetParent(parent, false);
+            wall.transform.position = pos;
+            wall.tag = GameTagsAndLayers.TagWall;
+            SetLayerSafe(wall, GameTagsAndLayers.LayerWall);
+
+            BoxCollider2D col = wall.AddComponent<BoxCollider2D>();
+            col.size = new Vector2(1f, 14f);
+        }
+
+        private static GameObject CreateSpriteObject(string name, Sprite sprite, string sortingLayer, int sortingOrder, float targetMaxDimension)
+        {
+            GameObject go = new GameObject(name);
+            SpriteRenderer sr = go.AddComponent<SpriteRenderer>();
+            sr.sprite = sprite;
+            sr.sortingLayerName = sortingLayer;
+            sr.sortingOrder = sortingOrder;
+
+            if (sprite != null && sprite.bounds.size.sqrMagnitude > 0.0001f)
+            {
+                float maxDim = Mathf.Max(sprite.bounds.size.x, sprite.bounds.size.y);
+                float scale = targetMaxDimension / maxDim;
+                go.transform.localScale = new Vector3(scale, scale, 1f);
+            }
+
+            return go;
+        }
+
+        private static void FitSpriteToCameraView(Transform target, SpriteRenderer sr, float widthUnits, float heightUnits)
+        {
+            if (sr == null || sr.sprite == null) return;
+            Vector2 size = sr.sprite.bounds.size;
+            if (size.x <= 0.001f || size.y <= 0.001f) return;
+
+            float scaleX = widthUnits / size.x;
+            float scaleY = heightUnits / size.y;
+            float uniformScale = Mathf.Max(scaleX, scaleY);
+            target.localScale = new Vector3(uniformScale, uniformScale, 1f);
+        }
+
+        private static GameObject SaveAndDestroyTempPrefab(GameObject tempObj, string prefabPath)
+        {
+            GameObject saved = PrefabUtility.SaveAsPrefabAsset(tempObj, prefabPath);
+            UnityEngine.Object.DestroyImmediate(tempObj);
+            return saved;
+        }
+
+        private static void SetLayerSafe(GameObject go, string layerName)
+        {
+            int idx = LayerMask.NameToLayer(layerName);
+            if (idx >= 0) go.layer = idx;
+        }
+
+        private static Canvas CreateUiCanvas(string name)
+        {
+            GameObject canvasObj = new GameObject(name);
+            canvasObj.layer = LayerMask.NameToLayer("UI");
+
+            Canvas canvas = canvasObj.AddComponent<Canvas>();
+            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            canvas.sortingOrder = 10;
+
+            CanvasScaler scaler = canvasObj.AddComponent<CanvasScaler>();
+            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+            scaler.referenceResolution = new Vector2(1920f, 1080f);
+            scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.MatchWidthOrHeight;
+            scaler.matchWidthOrHeight = 0.5f;
+
+            canvasObj.AddComponent<GraphicRaycaster>();
+            return canvas;
+        }
+
+        private static void CreateFullScreenImage(Transform parent, string name, Sprite sprite, Color color)
+        {
+            GameObject obj = new GameObject(name);
+            obj.transform.SetParent(parent, false);
+            Image img = obj.AddComponent<Image>();
+            img.sprite = sprite;
+            img.color = color;
+            img.raycastTarget = false;
+
+            RectTransform rt = img.rectTransform;
+            rt.anchorMin = Vector2.zero;
+            rt.anchorMax = Vector2.one;
+            rt.offsetMin = Vector2.zero;
+            rt.offsetMax = Vector2.zero;
+        }
+
+        private static RectTransform CreatePanel(Transform parent, string name, Vector2 size, Color color)
+        {
+            GameObject obj = new GameObject(name);
+            obj.transform.SetParent(parent, false);
+            Image img = obj.AddComponent<Image>();
+            img.color = color;
+
+            RectTransform rt = img.rectTransform;
+            rt.anchorMin = new Vector2(0.5f, 0.5f);
+            rt.anchorMax = new Vector2(0.5f, 0.5f);
+            rt.pivot = new Vector2(0.5f, 0.5f);
+            rt.sizeDelta = size;
+            rt.anchoredPosition = Vector2.zero;
+            return rt;
+        }
+
+        private static RectTransform CreateAnchoredPanel(
+            Transform parent, string name,
+            Vector2 anchorMin, Vector2 anchorMax, Vector2 pivot,
+            Vector2 anchoredPos, Vector2 sizeDelta, Color color)
+        {
+            GameObject obj = new GameObject(name);
+            obj.transform.SetParent(parent, false);
+            Image img = obj.AddComponent<Image>();
+            img.color = color;
+
+            RectTransform rt = img.rectTransform;
+            rt.anchorMin = anchorMin;
+            rt.anchorMax = anchorMax;
+            rt.pivot = pivot;
+            rt.anchoredPosition = anchoredPos;
+            rt.sizeDelta = sizeDelta;
+            return rt;
+        }
+
+        private static Image CreateUiImage(Transform parent, string name, Sprite sprite, Vector2 pos, Vector2 size)
+        {
+            GameObject obj = new GameObject(name);
+            obj.transform.SetParent(parent, false);
+            Image img = obj.AddComponent<Image>();
+            img.sprite = sprite;
+            img.raycastTarget = false;
+
+            RectTransform rt = img.rectTransform;
+            rt.anchorMin = new Vector2(0.5f, 0.5f);
+            rt.anchorMax = new Vector2(0.5f, 0.5f);
+            rt.sizeDelta = size;
+            rt.anchoredPosition = pos;
+            return img;
+        }
+
+        private static Text CreateText(Transform parent, string name, string content, int fontSize, FontStyle style, Color color, Vector2 pos, Vector2 size)
+        {
+            GameObject obj = new GameObject(name);
+            obj.transform.SetParent(parent, false);
+
+            Text txt = obj.AddComponent<Text>();
+            txt.text = content;
+            txt.font = GetSafeBuiltinFont();
+            txt.fontSize = fontSize;
+            txt.fontStyle = style;
+            txt.color = color;
+            txt.alignment = TextAnchor.MiddleCenter;
+            txt.horizontalOverflow = HorizontalWrapMode.Wrap;
+            txt.verticalOverflow = VerticalWrapMode.Overflow;
+            txt.raycastTarget = false;
+
+            Shadow shadow = obj.AddComponent<Shadow>();
+            shadow.effectColor = new Color(0f, 0f, 0f, 0.65f);
+            shadow.effectDistance = new Vector2(2f, -2f);
+
+            RectTransform rt = txt.rectTransform;
+            rt.anchorMin = new Vector2(0.5f, 0.5f);
+            rt.anchorMax = new Vector2(0.5f, 0.5f);
+            rt.sizeDelta = size;
+            rt.anchoredPosition = pos;
+            return txt;
+        }
+
+        private static Button CreateButton(Transform parent, string name, string label, Vector2 pos, Vector2 size, Color bgColor)
+        {
+            GameObject obj = new GameObject(name);
+            obj.transform.SetParent(parent, false);
+
+            Image img = obj.AddComponent<Image>();
+            img.color = bgColor;
+
+            Button btn = obj.AddComponent<Button>();
+            ColorBlock colors = btn.colors;
+            colors.normalColor = Color.white;
+            colors.highlightedColor = new Color(1.1f, 1.1f, 1.1f, 1f);
+            colors.pressedColor = new Color(0.85f, 0.85f, 0.85f, 1f);
+            btn.colors = colors;
+
+            RectTransform rt = img.rectTransform;
+            rt.anchorMin = new Vector2(0.5f, 0.5f);
+            rt.anchorMax = new Vector2(0.5f, 0.5f);
+            rt.sizeDelta = size;
+            rt.anchoredPosition = pos;
+
+            Text txt = CreateText(obj.transform, "Label", label, 30, FontStyle.Bold, Color.white, Vector2.zero, size);
+            txt.rectTransform.anchorMin = Vector2.zero;
+            txt.rectTransform.anchorMax = Vector2.one;
+            txt.rectTransform.offsetMin = Vector2.zero;
+            txt.rectTransform.offsetMax = Vector2.zero;
+
+            return btn;
+        }
+
+        private static Slider CreateProgressSlider(Transform parent, string name, Vector2 pos, Vector2 size)
+        {
+            GameObject sliderObj = new GameObject(name);
+            sliderObj.transform.SetParent(parent, false);
+
+            RectTransform sliderRt = sliderObj.AddComponent<RectTransform>();
+            sliderRt.anchorMin = new Vector2(0.5f, 0.5f);
+            sliderRt.anchorMax = new Vector2(0.5f, 0.5f);
+            sliderRt.sizeDelta = size;
+            sliderRt.anchoredPosition = pos;
+
+            Image bgImg = sliderObj.AddComponent<Image>();
+            bgImg.color = new Color(0.18f, 0.2f, 0.34f, 0.9f);
+
+            GameObject fillArea = new GameObject("FillArea");
+            fillArea.transform.SetParent(sliderObj.transform, false);
+            RectTransform fillAreaRt = fillArea.AddComponent<RectTransform>();
+            fillAreaRt.anchorMin = Vector2.zero;
+            fillAreaRt.anchorMax = Vector2.one;
+            fillAreaRt.offsetMin = new Vector2(3f, 3f);
+            fillAreaRt.offsetMax = new Vector2(-3f, -3f);
+
+            GameObject fill = new GameObject("Fill");
+            fill.transform.SetParent(fillArea.transform, false);
+            Image fillImg = fill.AddComponent<Image>();
+            fillImg.color = new Color(0.66f, 0.33f, 0.97f);
+            RectTransform fillRt = fillImg.rectTransform;
+            fillRt.anchorMin = Vector2.zero;
+            fillRt.anchorMax = Vector2.one;
+            fillRt.offsetMin = Vector2.zero;
+            fillRt.offsetMax = Vector2.zero;
+
+            Slider slider = sliderObj.AddComponent<Slider>();
+            slider.interactable = false;
+            slider.transition = Selectable.Transition.None;
+            slider.fillRect = fillRt;
+            slider.minValue = 0f;
+            slider.maxValue = 1f;
+            slider.value = 0f;
+
+            return slider;
+        }
+
+        private static Font GetSafeBuiltinFont()
+        {
+            Font font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            if (font == null)
+            {
+                font = Resources.GetBuiltinResource<Font>("Arial.ttf");
+            }
+            return font;
+        }
+
+        private static void RegisterBuildSettings(string mainMenuPath, string gameScenePath, string gameOverPath)
+        {
+            EditorBuildSettings.scenes = new[]
+            {
+                new EditorBuildSettingsScene(mainMenuPath, true),
+                new EditorBuildSettingsScene(gameScenePath, true),
+                new EditorBuildSettingsScene(gameOverPath, true)
+            };
+        }
+
+        private static void EnsureFolderExists(string unityFolderPath)
+        {
+            string[] parts = unityFolderPath.Split('/');
+            string current = parts[0];
+            for (int i = 1; i < parts.Length; i++)
+            {
+                string next = $"{current}/{parts[i]}";
+                if (!AssetDatabase.IsValidFolder(next))
+                {
+                    AssetDatabase.CreateFolder(current, parts[i]);
+                }
+                current = next;
+            }
+        }
+    }
+}
+#endif
