@@ -115,6 +115,21 @@ namespace Arixu.EditorTools
             registry.backgroundLevel3 = ResolveSlot("Fondo Nivel 3", incomingPaths, "PH_Bg_Level3.png",
                 new[] { "fondo3", "fondo_3", "bg3", "bg_3", "background3", "nivel3", "level3" }, report);
 
+            registry.uiBtnLeft = ResolveSlot("Boton Tactil Izquierda", incomingPaths, "PH_UI_Btn_Left.png",
+                new[] { "btn_left", "boton_izq", "flecha_izq", "left_btn", "izquierda" }, report);
+
+            registry.uiBtnRight = ResolveSlot("Boton Tactil Derecha", incomingPaths, "PH_UI_Btn_Right.png",
+                new[] { "btn_right", "boton_der", "flecha_der", "right_btn", "derecha" }, report);
+
+            registry.uiBtnJump = ResolveSlot("Boton Tactil Saltar", incomingPaths, "PH_UI_Btn_Jump.png",
+                new[] { "btn_jump", "boton_salto", "saltar", "jump_btn" }, report);
+
+            registry.uiBtnBan = ResolveSlot("Boton Tactil Ataque BAN", incomingPaths, "PH_UI_Btn_Ban.png",
+                new[] { "btn_ban", "boton_ban", "boton_ataque", "attack_btn", "ban_btn" }, report);
+
+            registry.appIcon = ResolveSlot("Icono App Android", incomingPaths, "PH_App_Icon.png",
+                new[] { "app_icon", "icono_app", "icon_android", "appicon" }, report);
+
             EditorUtility.SetDirty(registry);
 
             // 4. Actualizar sprites en prefabs y niveles ya existentes sin romper referencias

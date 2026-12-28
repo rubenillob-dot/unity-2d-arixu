@@ -44,6 +44,7 @@ namespace Arixu.EditorTools
             EnsureFolderExists(LevelsFolder);
 
             ConfigurePlayerSettings();
+            ArixuAndroidBuildTools.ConfigureAndroidSettings();
             EnsureTagsAndLayers();
             ConfigurePhysics2DMatrix();
 
@@ -419,8 +420,8 @@ namespace Arixu.EditorTools
             Text highScoreTxt = CreateText(card, "HighScoreText", "RÉCORD: 0  |  MEJOR NIVEL: 1", 30, FontStyle.Bold, new Color(1f, 0.85f, 0.28f), new Vector2(0, 40), new Vector2(760, 60));
 
             CreateText(card, "ControlsText",
-                "CONTROLES:\nA / D o Flechas: Mover   |   Espacio / W: Saltar\nJ / Click / Shift: Lanzar BAN   |   P / Esc: Pausa",
-                24, FontStyle.Normal, new Color(0.85f, 0.9f, 1f), new Vector2(0, -45), new Vector2(820, 95));
+                "CONTROLES (ANDROID Y PC):\nTáctil: Botones en pantalla (Izq / Der / Saltar / BAN)\nTeclado: A/D o Flechas · Espacio/W: Saltar · J/Shift: BAN · P/Esc: Pausa",
+                22, FontStyle.Normal, new Color(0.85f, 0.9f, 1f), new Vector2(0, -45), new Vector2(840, 100));
 
             Button playBtn = CreateButton(card, "PlayButton", "JUGAR", new Vector2(0, -165), new Vector2(360, 82), new Color(0.58f, 0.22f, 0.92f));
             Button quitBtn = CreateButton(card, "QuitButton", "SALIR", new Vector2(0, -265), new Vector2(260, 64), new Color(0.28f, 0.32f, 0.44f));
@@ -480,14 +481,14 @@ namespace Arixu.EditorTools
             CreateEventSystem();
             CreateGameManagerObject(levels);
 
-            // 1. Fondo a pantalla completa (cámara ortográfica 16:9 -> 17.78 x 10 unidades)
+            // 1. Fondo a pantalla completa (cubre también móviles ultra-panorámicos 20:9 / 21:9)
             GameObject bgObj = new GameObject("Background");
             bgObj.transform.position = new Vector3(0f, 0f, 5f);
             SpriteRenderer bgSr = bgObj.AddComponent<SpriteRenderer>();
             bgSr.sprite = art.backgroundLevel1;
             bgSr.sortingLayerName = GameTagsAndLayers.SortingBackground;
             bgSr.sortingOrder = -10;
-            FitSpriteToCameraView(bgObj.transform, bgSr, 18.2f, 10.4f);
+            FitSpriteToCameraView(bgObj.transform, bgSr, 22.5f, 11.2f);
 
             // 2. Suelo y límites laterales
             GameObject envRoot = new GameObject("Environment");
@@ -552,8 +553,18 @@ namespace Arixu.EditorTools
             Canvas canvas = CreateUiCanvas("HUD_Canvas");
             HUDController hud = canvas.gameObject.AddComponent<HUDController>();
 
+            // Contenedor adaptado al Safe Area de Android (evita notches y bordes curvos)
+            GameObject safeRootObj = new GameObject("SafeAreaRoot");
+            safeRootObj.transform.SetParent(canvas.transform, false);
+            RectTransform safeRoot = safeRootObj.AddComponent<RectTransform>();
+            safeRoot.anchorMin = Vector2.zero;
+            safeRoot.anchorMax = Vector2.one;
+            safeRoot.offsetMin = Vector2.zero;
+            safeRoot.offsetMax = Vector2.zero;
+            safeRootObj.AddComponent<SafeAreaFitter>();
+
             // Barra superior
-            RectTransform topBar = CreateAnchoredPanel(canvas.transform, "TopHUD",
+            RectTransform topBar = CreateAnchoredPanel(safeRoot, "TopHUD",
                 new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f),
                 new Vector2(0f, 0f), new Vector2(0f, 122f), new Color(0.05f, 0.06f, 0.14f, 0.72f));
 
@@ -572,28 +583,36 @@ namespace Arixu.EditorTools
             }
 
             // Nivel y Barra de Progreso (centro)
-            Text levelTxt = CreateText(topBar, "LevelText", "NIVEL 1 · Directo Tranquilo", 30, FontStyle.Bold, Color.white, new Vector2(0f, 22f), new Vector2(680f, 44f));
-            Slider progressSlider = CreateProgressSlider(topBar, "LevelProgressSlider", new Vector2(0f, -24f), new Vector2(520f, 22f));
+            Text levelTxt = CreateText(topBar, "LevelText", "NIVEL 1 · Directo Tranquilo", 30, FontStyle.Bold, Color.white, new Vector2(-30f, 22f), new Vector2(640f, 44f));
+            Slider progressSlider = CreateProgressSlider(topBar, "LevelProgressSlider", new Vector2(-30f, -24f), new Vector2(480f, 22f));
 
-            // Puntos y Récord (derecha)
-            Text scoreTxt = CreateText(topBar, "ScoreText", "PUNTOS: 0", 34, FontStyle.Bold, new Color(1f, 0.88f, 0.25f), Vector2.zero, new Vector2(360f, 46f));
+            // Puntos y Récord (derecha, dejando hueco para botón táctil de pausa)
+            Text scoreTxt = CreateText(topBar, "ScoreText", "PUNTOS: 0", 34, FontStyle.Bold, new Color(1f, 0.88f, 0.25f), Vector2.zero, new Vector2(340f, 46f));
             scoreTxt.alignment = TextAnchor.MiddleRight;
             scoreTxt.rectTransform.anchorMin = new Vector2(1f, 0.5f);
             scoreTxt.rectTransform.anchorMax = new Vector2(1f, 0.5f);
             scoreTxt.rectTransform.pivot = new Vector2(1f, 0.5f);
-            scoreTxt.rectTransform.anchoredPosition = new Vector2(-36f, 22f);
+            scoreTxt.rectTransform.anchoredPosition = new Vector2(-128f, 22f);
 
-            Text highScoreTxt = CreateText(topBar, "HighScoreText", "RÉCORD: 0", 24, FontStyle.Bold, new Color(0.82f, 0.88f, 1f), Vector2.zero, new Vector2(360f, 36f));
+            Text highScoreTxt = CreateText(topBar, "HighScoreText", "RÉCORD: 0", 24, FontStyle.Bold, new Color(0.82f, 0.88f, 1f), Vector2.zero, new Vector2(340f, 36f));
             highScoreTxt.alignment = TextAnchor.MiddleRight;
             highScoreTxt.rectTransform.anchorMin = new Vector2(1f, 0.5f);
             highScoreTxt.rectTransform.anchorMax = new Vector2(1f, 0.5f);
             highScoreTxt.rectTransform.pivot = new Vector2(1f, 0.5f);
-            highScoreTxt.rectTransform.anchoredPosition = new Vector2(-36f, -24f);
+            highScoreTxt.rectTransform.anchoredPosition = new Vector2(-128f, -24f);
 
-            // Indicador de ataque BAN (esquina inferior derecha)
-            RectTransform banBox = CreateAnchoredPanel(canvas.transform, "BanCooldownBox",
-                new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(1f, 0f),
-                new Vector2(-28f, 22f), new Vector2(320f, 64f), new Color(0.06f, 0.07f, 0.15f, 0.8f));
+            // Botón de Pausa táctil (esquina superior derecha)
+            Button pauseHudBtn = CreateButton(topBar, "PauseHudButton", "||", Vector2.zero, new Vector2(78f, 78f), new Color(0.2f, 0.24f, 0.38f, 0.92f));
+            RectTransform pauseBtnRt = pauseHudBtn.GetComponent<RectTransform>();
+            pauseBtnRt.anchorMin = new Vector2(1f, 0.5f);
+            pauseBtnRt.anchorMax = new Vector2(1f, 0.5f);
+            pauseBtnRt.pivot = new Vector2(1f, 0.5f);
+            pauseBtnRt.anchoredPosition = new Vector2(-24f, 0f);
+
+            // Indicador de ataque BAN (parte inferior central)
+            RectTransform banBox = CreateAnchoredPanel(safeRoot, "BanCooldownBox",
+                new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f),
+                new Vector2(0f, 20f), new Vector2(320f, 58f), new Color(0.06f, 0.07f, 0.15f, 0.78f));
 
             GameObject banFillObj = new GameObject("BanFill");
             banFillObj.transform.SetParent(banBox, false);
@@ -609,16 +628,19 @@ namespace Arixu.EditorTools
             banFillRt.offsetMin = new Vector2(8f, 6f);
             banFillRt.offsetMax = new Vector2(-8f, 0f);
 
-            Text banStatusTxt = CreateText(banBox, "BanStatusText", "BAN LISTO [J / CLICK]", 21, FontStyle.Bold, Color.white, new Vector2(0f, 8f), new Vector2(300f, 34f));
+            Text banStatusTxt = CreateText(banBox, "BanStatusText", "BAN LISTO [J / TÁCTIL]", 20, FontStyle.Bold, Color.white, new Vector2(0f, 7f), new Vector2(300f, 32f));
+
+            // Controles táctiles Android (visibles también en Editor para pruebas rápidas)
+            TouchControlsUI touchControls = BuildTouchControls(safeRoot, art);
 
             // Panel Nivel Completado
-            RectTransform lvlPanel = CreatePanel(canvas.transform, "LevelCompletePanel", new Vector2(720f, 360f), new Color(0.08f, 0.06f, 0.18f, 0.94f));
+            RectTransform lvlPanel = CreatePanel(safeRoot, "LevelCompletePanel", new Vector2(720f, 360f), new Color(0.08f, 0.06f, 0.18f, 0.94f));
             Text lvlCompleteTitle = CreateText(lvlPanel, "LevelCompleteTitle", "¡NIVEL 1 SUPERADO!", 48, FontStyle.Bold, new Color(0.35f, 0.96f, 0.62f), new Vector2(0f, 70f), new Vector2(640f, 80f));
             Button nextLvlBtn = CreateButton(lvlPanel, "NextLevelButton", "SIGUIENTE NIVEL", new Vector2(0f, -65f), new Vector2(360f, 80f), new Color(0.58f, 0.22f, 0.92f));
             lvlPanel.gameObject.SetActive(false);
 
             // Panel Pausa
-            RectTransform pausePanel = CreatePanel(canvas.transform, "PausePanel", new Vector2(560f, 460f), new Color(0.06f, 0.07f, 0.14f, 0.94f));
+            RectTransform pausePanel = CreatePanel(safeRoot, "PausePanel", new Vector2(560f, 460f), new Color(0.06f, 0.07f, 0.14f, 0.94f));
             CreateText(pausePanel, "PauseTitle", "PAUSA", 54, FontStyle.Bold, Color.white, new Vector2(0f, 150f), new Vector2(460f, 70f));
             Button resumeBtn = CreateButton(pausePanel, "ResumeButton", "REANUDAR", new Vector2(0f, 45f), new Vector2(320f, 70f), new Color(0.2f, 0.72f, 0.48f));
             Button pauseRetryBtn = CreateButton(pausePanel, "PauseRetryButton", "REINTENTAR", new Vector2(0f, -45f), new Vector2(320f, 70f), new Color(0.58f, 0.22f, 0.92f));
@@ -626,7 +648,7 @@ namespace Arixu.EditorTools
             pausePanel.gameObject.SetActive(false);
 
             // Panel Game Over (Fallback)
-            RectTransform goPanel = CreatePanel(canvas.transform, "GameOverFallbackPanel", new Vector2(680f, 430f), new Color(0.12f, 0.04f, 0.08f, 0.94f));
+            RectTransform goPanel = CreatePanel(safeRoot, "GameOverFallbackPanel", new Vector2(680f, 430f), new Color(0.12f, 0.04f, 0.08f, 0.94f));
             CreateText(goPanel, "GOTitle", "GAME OVER", 58, FontStyle.Bold, new Color(1f, 0.32f, 0.42f), new Vector2(0f, 130f), new Vector2(560f, 80f));
             Text goSummaryTxt = CreateText(goPanel, "GOSummary", "PUNTUACIÓN: 0\nRÉCORD: 0", 30, FontStyle.Bold, Color.white, new Vector2(0f, 30f), new Vector2(560f, 95f));
             Button goRetryBtn = CreateButton(goPanel, "GORetryButton", "REINTENTAR", new Vector2(-150f, -110f), new Vector2(260f, 72f), new Color(0.92f, 0.25f, 0.48f));
@@ -650,6 +672,8 @@ namespace Arixu.EditorTools
             hudSo.FindProperty("banStatusText").objectReferenceValue = banStatusTxt;
             hudSo.FindProperty("levelProgressSlider").objectReferenceValue = progressSlider;
             hudSo.FindProperty("banCooldownFill").objectReferenceValue = banFillImg;
+            hudSo.FindProperty("pauseHudButton").objectReferenceValue = pauseHudBtn;
+            hudSo.FindProperty("touchControlsUI").objectReferenceValue = touchControls;
             hudSo.FindProperty("levelCompletePanel").objectReferenceValue = lvlPanel.gameObject;
             hudSo.FindProperty("levelCompleteTitleText").objectReferenceValue = lvlCompleteTitle;
             hudSo.FindProperty("nextLevelButton").objectReferenceValue = nextLvlBtn;
@@ -662,6 +686,89 @@ namespace Arixu.EditorTools
             hudSo.FindProperty("gameOverRetryButton").objectReferenceValue = goRetryBtn;
             hudSo.FindProperty("gameOverMenuButton").objectReferenceValue = goMenuBtn;
             hudSo.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        private static TouchControlsUI BuildTouchControls(Transform safeRoot, ArtAssetRegistry art)
+        {
+            GameObject rootObj = new GameObject("TouchControlsRoot");
+            rootObj.transform.SetParent(safeRoot, false);
+            RectTransform rootRt = rootObj.AddComponent<RectTransform>();
+            rootRt.anchorMin = Vector2.zero;
+            rootRt.anchorMax = Vector2.one;
+            rootRt.offsetMin = Vector2.zero;
+            rootRt.offsetMax = Vector2.zero;
+
+            MobileInputBridge bridge = rootObj.AddComponent<MobileInputBridge>();
+            TouchControlsUI touchUi = rootObj.AddComponent<TouchControlsUI>();
+
+            // Izquierda / Derecha (abajo-izquierda)
+            TouchHoldButton leftBtn = CreateTouchActionButton(rootRt, "Btn_Touch_Left", art.uiBtnLeft,
+                new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(115f, 110f), new Vector2(146f, 146f), TouchControlAction.MoveLeft);
+            TouchHoldButton rightBtn = CreateTouchActionButton(rootRt, "Btn_Touch_Right", art.uiBtnRight,
+                new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(290f, 110f), new Vector2(146f, 146f), TouchControlAction.MoveRight);
+
+            // Saltar y BAN (abajo-derecha)
+            TouchHoldButton banBtn = CreateTouchActionButton(rootRt, "Btn_Touch_Ban", art.uiBtnBan,
+                new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(-290f, 115f), new Vector2(154f, 154f), TouchControlAction.SpecialAttackBan);
+            TouchHoldButton jumpBtn = CreateTouchActionButton(rootRt, "Btn_Touch_Jump", art.uiBtnJump,
+                new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(-115f, 125f), new Vector2(162f, 162f), TouchControlAction.Jump);
+
+            // Overlay radial de cooldown sobre el botón táctil BAN
+            GameObject cooldownObj = new GameObject("BanCooldownOverlay");
+            cooldownObj.transform.SetParent(banBtn.transform, false);
+            Image cooldownImg = cooldownObj.AddComponent<Image>();
+            cooldownImg.sprite = AssetDatabase.GetBuiltinExtraResource<Sprite>("UI/Skin/Knob.psd");
+            cooldownImg.type = Image.Type.Filled;
+            cooldownImg.fillMethod = Image.FillMethod.Radial360;
+            cooldownImg.fillAmount = 0f;
+            cooldownImg.color = new Color(0f, 0f, 0f, 0.58f);
+            cooldownImg.raycastTarget = false;
+            RectTransform cdRt = cooldownImg.rectTransform;
+            cdRt.anchorMin = Vector2.zero;
+            cdRt.anchorMax = Vector2.one;
+            cdRt.offsetMin = Vector2.zero;
+            cdRt.offsetMax = Vector2.zero;
+
+            SerializedObject so = new SerializedObject(touchUi);
+            so.FindProperty("showInEditorForTesting").boolValue = true;
+            so.FindProperty("controlsRoot").objectReferenceValue = rootObj;
+            so.FindProperty("inputBridge").objectReferenceValue = bridge;
+            so.FindProperty("leftButton").objectReferenceValue = leftBtn;
+            so.FindProperty("rightButton").objectReferenceValue = rightBtn;
+            so.FindProperty("jumpButton").objectReferenceValue = jumpBtn;
+            so.FindProperty("banButton").objectReferenceValue = banBtn;
+            so.FindProperty("banCooldownOverlay").objectReferenceValue = cooldownImg;
+            so.ApplyModifiedPropertiesWithoutUndo();
+
+            return touchUi;
+        }
+
+        private static TouchHoldButton CreateTouchActionButton(
+            Transform parent, string name, Sprite sprite,
+            Vector2 anchorMin, Vector2 anchorMax, Vector2 anchoredPos, Vector2 size,
+            TouchControlAction action)
+        {
+            GameObject obj = new GameObject(name);
+            obj.transform.SetParent(parent, false);
+
+            Image img = obj.AddComponent<Image>();
+            img.sprite = sprite;
+            img.preserveAspect = true;
+            img.color = new Color(1f, 1f, 1f, 0.85f);
+            img.raycastTarget = true;
+
+            RectTransform rt = img.rectTransform;
+            rt.anchorMin = anchorMin;
+            rt.anchorMax = anchorMax;
+            rt.pivot = new Vector2(0.5f, 0.5f);
+            rt.sizeDelta = size;
+            rt.anchoredPosition = anchoredPos;
+
+            TouchHoldButton holdBtn = obj.AddComponent<TouchHoldButton>();
+            SerializedObject btnSo = new SerializedObject(holdBtn);
+            btnSo.FindProperty("action").enumValueIndex = (int)action;
+            btnSo.ApplyModifiedPropertiesWithoutUndo();
+            return holdBtn;
         }
 
         private static void CreateMainCamera()
@@ -692,6 +799,7 @@ namespace Arixu.EditorTools
         {
             GameObject gmObj = new GameObject("GameManager");
             GameManager gm = gmObj.AddComponent<GameManager>();
+            gmObj.AddComponent<ArixuDebugController>();
             gm.SetLevels(levels);
 
             SerializedObject so = new SerializedObject(gm);

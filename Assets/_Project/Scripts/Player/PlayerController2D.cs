@@ -1,5 +1,6 @@
 using System.Collections;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using Arixu.Core;
 using Arixu.Gameplay;
 
@@ -49,13 +50,15 @@ namespace Arixu.Player
         [SerializeField] private AudioClip attackSfx;
         [SerializeField] private AudioClip hurtSfx;
 
-        public bool IsInvulnerable { get; private set; }
+        public bool IsInvulnerable => isHitInvulnerable || debugGodMode;
         public int FacingDirection { get; private set; } = 1;
 
         private Rigidbody2D rb;
         private Camera mainCamera;
         private float moveInput;
         private bool isGrounded;
+        private bool isHitInvulnerable;
+        private bool debugGodMode;
         private float coyoteCounter;
         private float jumpBufferCounter;
         private float attackCooldownTimer;
@@ -113,9 +116,16 @@ namespace Arixu.Player
 
         private void ReadInputs()
         {
-            moveInput = Input.GetAxisRaw("Horizontal");
+            float keyboardX = Input.GetAxisRaw("Horizontal");
+            float touchX = MobileInputBridge.Instance != null ? MobileInputBridge.Instance.HorizontalAxis : 0f;
+            moveInput = Mathf.Clamp(keyboardX + touchX, -1f, 1f);
 
-            if (Input.GetButtonDown("Jump") || Input.GetKeyDown(KeyCode.W) || Input.GetKeyDown(KeyCode.UpArrow))
+            bool jumpPressed = Input.GetButtonDown("Jump")
+                || Input.GetKeyDown(KeyCode.W)
+                || Input.GetKeyDown(KeyCode.UpArrow)
+                || (MobileInputBridge.Instance != null && MobileInputBridge.Instance.ConsumeJumpDown());
+
+            if (jumpPressed)
             {
                 jumpBufferCounter = jumpBufferTime;
             }
@@ -181,8 +191,13 @@ namespace Arixu.Player
                 PlaySfx(jumpSfx);
             }
 
-            // Altura variable al soltar salto antes de tiempo
-            if ((Input.GetButtonUp("Jump") || Input.GetKeyUp(KeyCode.W) || Input.GetKeyUp(KeyCode.UpArrow)) && GetVelocity().y > 0f)
+            // Altura variable al soltar salto antes de tiempo (teclado o táctil)
+            bool jumpReleased = Input.GetButtonUp("Jump")
+                || Input.GetKeyUp(KeyCode.W)
+                || Input.GetKeyUp(KeyCode.UpArrow)
+                || (MobileInputBridge.Instance != null && MobileInputBridge.Instance.ConsumeJumpUp());
+
+            if (jumpReleased && GetVelocity().y > 0f)
             {
                 Vector2 vel = GetVelocity();
                 vel.y *= 0.55f;
@@ -192,12 +207,17 @@ namespace Arixu.Player
 
         private void HandleSpecialAttack()
         {
+            bool pointerOverUi = EventSystem.current != null && EventSystem.current.IsPointerOverGameObject();
+            bool desktopMouseAttack = !Application.isMobilePlatform && !pointerOverUi && Input.GetMouseButtonDown(0);
+            bool touchAttack = MobileInputBridge.Instance != null && MobileInputBridge.Instance.ConsumeAttackDown();
+
             bool attackPressed = Input.GetKeyDown(KeyCode.J)
                 || Input.GetKeyDown(KeyCode.K)
                 || Input.GetKeyDown(KeyCode.Z)
                 || Input.GetKeyDown(KeyCode.X)
                 || Input.GetKeyDown(KeyCode.LeftShift)
-                || Input.GetMouseButtonDown(0);
+                || desktopMouseAttack
+                || touchAttack;
 
             if (!attackPressed || attackCooldownTimer > 0f) return;
             TriggerBanAttack();
@@ -296,9 +316,14 @@ namespace Arixu.Player
             }
         }
 
+        public void SetDebugInvulnerability(bool enabled)
+        {
+            debugGodMode = enabled;
+        }
+
         private IEnumerator InvulnerabilityBlinkRoutine()
         {
-            IsInvulnerable = true;
+            isHitInvulnerable = true;
             float elapsed = 0f;
             bool visible = true;
 
@@ -323,7 +348,7 @@ namespace Arixu.Player
                 spriteRenderer.color = c;
             }
 
-            IsInvulnerable = false;
+            isHitInvulnerable = false;
             invulnerabilityRoutine = null;
         }
 

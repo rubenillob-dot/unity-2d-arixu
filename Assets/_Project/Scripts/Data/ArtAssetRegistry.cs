@@ -31,6 +31,13 @@ namespace Arixu.Data
         public Sprite backgroundLevel2;
         public Sprite backgroundLevel3;
 
+        [Header("Controles Táctiles Android e Icono App")]
+        public Sprite uiBtnLeft;
+        public Sprite uiBtnRight;
+        public Sprite uiBtnJump;
+        public Sprite uiBtnBan;
+        public Sprite appIcon;
+
         public Sprite GetBackgroundForLevel(int levelIndexZeroBased)
         {
             switch (levelIndexZeroBased % 3)

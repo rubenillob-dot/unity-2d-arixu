@@ -24,9 +24,11 @@ namespace Arixu.UI
         [SerializeField] private Text levelText;
         [SerializeField] private Text banStatusText;
 
-        [Header("Barras de Progreso")]
+        [Header("Barras de Progreso y Botones HUD")]
         [SerializeField] private Slider levelProgressSlider;
         [SerializeField] private Image banCooldownFill;
+        [SerializeField] private Button pauseHudButton;
+        [SerializeField] private TouchControlsUI touchControlsUI;
 
         [Header("Panel: Nivel Superado")]
         [SerializeField] private GameObject levelCompletePanel;
@@ -83,6 +85,12 @@ namespace Arixu.UI
             {
                 nextLevelButton.onClick.RemoveAllListeners();
                 nextLevelButton.onClick.AddListener(OnNextLevelClicked);
+            }
+
+            if (pauseHudButton != null)
+            {
+                pauseHudButton.onClick.RemoveAllListeners();
+                pauseHudButton.onClick.AddListener(OnPauseHudClicked);
             }
 
             if (resumeButton != null)
@@ -276,6 +284,11 @@ namespace Arixu.UI
         {
             if (levelCompletePanel != null) levelCompletePanel.SetActive(false);
             GameManager.Instance?.AdvanceToNextLevel();
+        }
+
+        private void OnPauseHudClicked()
+        {
+            GameManager.Instance?.TogglePause();
         }
 
         private void OnResumeClicked()
