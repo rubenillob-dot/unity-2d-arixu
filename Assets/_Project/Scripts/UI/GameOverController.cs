@@ -17,7 +17,9 @@ namespace Arixu.UI
         [SerializeField] private Text levelReachedText;
         [SerializeField] private GameObject newRecordBadge;
         [SerializeField] private Button retryButton;
+        [SerializeField] private Button settingsButton;
         [SerializeField] private Button mainMenuButton;
+        [SerializeField] private SettingsMenuController settingsMenu;
 
         private void Start()
         {
@@ -45,10 +47,21 @@ namespace Arixu.UI
                 retryButton.onClick.AddListener(OnRetryClicked);
             }
 
+            if (settingsButton != null)
+            {
+                settingsButton.onClick.RemoveAllListeners();
+                settingsButton.onClick.AddListener(() => settingsMenu?.Open());
+            }
+
             if (mainMenuButton != null)
             {
                 mainMenuButton.onClick.RemoveAllListeners();
                 mainMenuButton.onClick.AddListener(OnMainMenuClicked);
+            }
+
+            if (settingsMenu != null)
+            {
+                settingsMenu.Close();
             }
         }
 

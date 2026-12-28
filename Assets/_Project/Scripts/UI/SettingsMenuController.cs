@@ -26,8 +26,8 @@ namespace Arixu.UI
         [SerializeField] private Button closeButton;
 
         [Header("Colores Botón Mute")]
-        [SerializeField] private Color unmutedColor = new Color(0.22f, 0.65f, 0.45f);
-        [SerializeField] private Color mutedColor = new Color(0.82f, 0.22f, 0.32f);
+        [SerializeField] private Color unmutedColor = new Color(0.086f, 0.898f, 0.549f); // #16E58C
+        [SerializeField] private Color mutedColor = new Color(1f, 0.2f, 0.333f);         // #FF3355
 
         public const string DefaultControlsExplanation =
             "CONTROLES EN PC:\n" +

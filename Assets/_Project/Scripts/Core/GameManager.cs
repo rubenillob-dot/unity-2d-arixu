@@ -81,6 +81,7 @@ namespace Arixu.Core
         public event Action<float> OnAttackCooldownChanged;       // (normalizedRemaining 0..1)
 
         private int currentLevelStartScore;
+        private int pendingStartLevelIndex;
 
         private void Awake()
         {
@@ -183,7 +184,8 @@ namespace Arixu.Core
             CurrentScore = 0;
             CurrentRunBills = 0;
             IsNewRecordThisRun = false;
-            CurrentLevelIndex = 0;
+            CurrentLevelIndex = Mathf.Clamp(pendingStartLevelIndex, 0, Mathf.Max(0, TotalLevels - 1));
+            pendingStartLevelIndex = 0;
             currentLevelStartScore = 0;
             LevelElapsedTime = 0f;
             IsPaused = false;
@@ -215,6 +217,12 @@ namespace Arixu.Core
 
         public void StartNewRun()
         {
+            StartRunAtLevel(0);
+        }
+
+        public void StartRunAtLevel(int levelIndexZeroBased)
+        {
+            pendingStartLevelIndex = Mathf.Clamp(levelIndexZeroBased, 0, Mathf.Max(0, TotalLevels - 1));
             Time.timeScale = 1f;
             SceneManager.LoadScene(GameTagsAndLayers.SceneGame);
         }

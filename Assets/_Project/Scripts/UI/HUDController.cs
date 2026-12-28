@@ -43,6 +43,7 @@ namespace Arixu.UI
         [SerializeField] private Text levelCompleteTitleText;
         [SerializeField] private Button nextLevelButton;
         [SerializeField] private Text nextLevelButtonLabel;
+        [SerializeField] private Button levelCompleteMenuButton;
 
         [Header("Panel: Pausa y Ajustes")]
         [SerializeField] private GameObject pausePanel;
@@ -99,6 +100,12 @@ namespace Arixu.UI
             {
                 nextLevelButton.onClick.RemoveAllListeners();
                 nextLevelButton.onClick.AddListener(OnNextLevelClicked);
+            }
+
+            if (levelCompleteMenuButton != null)
+            {
+                levelCompleteMenuButton.onClick.RemoveAllListeners();
+                levelCompleteMenuButton.onClick.AddListener(OnMenuClicked);
             }
 
             if (pauseHudButton != null)
@@ -334,8 +341,8 @@ namespace Arixu.UI
             {
                 banCooldownFill.fillAmount = readyProgress;
                 banCooldownFill.color = readyProgress >= 0.99f
-                    ? new Color(0.93f, 0.27f, 0.48f)
-                    : new Color(0.55f, 0.35f, 0.75f);
+                    ? ArixuThemeColors.ElectricMagenta
+                    : ArixuThemeColors.NeonPurple;
             }
 
             if (banStatusText != null)
