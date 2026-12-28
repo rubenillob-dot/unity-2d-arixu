@@ -36,6 +36,10 @@ namespace Arixu.Player
         [SerializeField] private Vector2 groundCheckSize = new Vector2(0.75f, 0.16f);
         [SerializeField] private LayerMask groundLayer;
 
+        [Header("Golpe de Pala / Parry de Bombas (ESPACIO)")]
+        [SerializeField] private PadelSwingHitbox2D swingHitbox;
+        [SerializeField, Range(0.2f, 1.5f)] private float swingCooldown = 0.42f;
+
         [Header("Arsenal Modular (Pala de Pádel, Gimnasio y BAN)")]
         [SerializeField] private BanProjectile2D banProjectilePrefab;
         [SerializeField] private Transform attackOrigin;
@@ -57,12 +61,12 @@ namespace Arixu.Player
         [SerializeField] private AudioClip attackSfx;
         [SerializeField] private AudioClip hurtSfx;
 
-        public bool IsInvulnerable => isHitInvulnerable || debugGodMode;
+        public bool IsInvulnerable => isHitInvulnerable || debugGodMode || parryGraceTimer > 0f;
         public int FacingDirection { get; private set; } = 1;
         public bool IsGrounded => isGrounded;
         public bool IsCrouching { get; private set; }
         public bool IsMoving => Mathf.Abs(moveInput) > 0.05f;
-        public bool IsAttacking => attackAnimTimer > 0f;
+        public bool IsAttacking => attackAnimTimer > 0f || (swingHitbox != null && swingHitbox.IsSwinging);
         public float VerticalVelocity => rb != null ? GetVelocity().y : 0f;
         public int CurrentWeaponIndex { get; private set; }
         public WeaponConfig CurrentWeapon =>
@@ -83,6 +87,8 @@ namespace Arixu.Player
         private float coyoteCounter;
         private float jumpBufferCounter;
         private float attackCooldownTimer;
+        private float swingCooldownTimer;
+        private float parryGraceTimer;
         private float attackAnimTimer;
         private float activeAttackCooldownDuration = 1.0f;
         private Coroutine invulnerabilityRoutine;
@@ -104,6 +110,12 @@ namespace Arixu.Player
             if (spriteRenderer == null)
             {
                 spriteRenderer = GetComponentInChildren<SpriteRenderer>();
+            }
+
+            if (swingHitbox == null)
+            {
+                swingHitbox = GetComponentInChildren<PadelSwingHitbox2D>();
+                if (swingHitbox == null) swingHitbox = gameObject.AddComponent<PadelSwingHitbox2D>();
             }
 
             if (groundLayer.value == 0)
@@ -161,7 +173,7 @@ namespace Arixu.Player
 
         private void ReadInputs()
         {
-            // Controles PC exactos: Izquierda (A / Flecha Izq), Derecha (D / Flecha Der), Saltar (Espacio / Flecha Arriba), Agacharse (S / Flecha Abajo)
+            // Controles PC exactos: Izq (A / ←), Der (D / →), Saltar (↑ / W), Agacharse (S / ↓), Golpear/Parry bombas (ESPACIO)
             float keyboardX = 0f;
             if (Input.GetKey(KeyCode.A) || Input.GetKey(KeyCode.LeftArrow)) keyboardX -= 1f;
             if (Input.GetKey(KeyCode.D) || Input.GetKey(KeyCode.RightArrow)) keyboardX += 1f;
@@ -173,8 +185,8 @@ namespace Arixu.Player
             bool touchCrouch = MobileInputBridge.Instance != null && MobileInputBridge.Instance.IsCrouchHeld;
             crouchInputHeld = keyboardCrouch || touchCrouch;
 
-            bool jumpPressed = Input.GetKeyDown(KeyCode.Space)
-                || Input.GetKeyDown(KeyCode.UpArrow)
+            bool jumpPressed = Input.GetKeyDown(KeyCode.UpArrow)
+                || Input.GetKeyDown(KeyCode.W)
                 || (MobileInputBridge.Instance != null && MobileInputBridge.Instance.ConsumeJumpDown());
 
             if (jumpPressed)
@@ -295,6 +307,16 @@ namespace Arixu.Player
                 attackAnimTimer = Mathf.Max(0f, attackAnimTimer - Time.deltaTime);
             }
 
+            if (swingCooldownTimer > 0f)
+            {
+                swingCooldownTimer = Mathf.Max(0f, swingCooldownTimer - Time.deltaTime);
+            }
+
+            if (parryGraceTimer > 0f)
+            {
+                parryGraceTimer = Mathf.Max(0f, parryGraceTimer - Time.deltaTime);
+            }
+
             if (attackCooldownTimer > 0f)
             {
                 attackCooldownTimer = Mathf.Max(0f, attackCooldownTimer - Time.deltaTime);
@@ -341,9 +363,9 @@ namespace Arixu.Player
                 PlaySfx(jumpSfx);
             }
 
-            // Altura variable al soltar salto antes de tiempo (teclado Espacio/Flecha Arriba o táctil)
-            bool jumpReleased = Input.GetKeyUp(KeyCode.Space)
-                || Input.GetKeyUp(KeyCode.UpArrow)
+            // Altura variable al soltar salto antes de tiempo (teclado Flecha Arriba / W o táctil)
+            bool jumpReleased = Input.GetKeyUp(KeyCode.UpArrow)
+                || Input.GetKeyUp(KeyCode.W)
                 || (MobileInputBridge.Instance != null && MobileInputBridge.Instance.ConsumeJumpUp());
 
             if (jumpReleased && GetVelocity().y > 0f)
@@ -356,11 +378,24 @@ namespace Arixu.Player
 
         private void HandleSpecialAttack()
         {
+            // 1. Golpe / Parry cuerpo a cuerpo con pala de pádel (ESPACIO en PC)
+            if (Input.GetKeyDown(KeyCode.Space))
+            {
+                TriggerMeleeSwing();
+            }
+
+            // 2. Lanzar arma a distancia (J/K/Z/X/Shift/Click en PC o botón táctil en Android)
             bool pointerOverUi = EventSystem.current != null && EventSystem.current.IsPointerOverGameObject();
             bool desktopMouseAttack = !Application.isMobilePlatform && !pointerOverUi && Input.GetMouseButtonDown(0);
             bool touchAttack = MobileInputBridge.Instance != null && MobileInputBridge.Instance.ConsumeAttackDown();
 
-            bool attackPressed = Input.GetKeyDown(KeyCode.J)
+            if (touchAttack)
+            {
+                // En Android el botón de ataque también hace barrido parry para desviar bombas cercanas
+                TriggerMeleeSwing();
+            }
+
+            bool rangedPressed = Input.GetKeyDown(KeyCode.J)
                 || Input.GetKeyDown(KeyCode.K)
                 || Input.GetKeyDown(KeyCode.Z)
                 || Input.GetKeyDown(KeyCode.X)
@@ -368,8 +403,31 @@ namespace Arixu.Player
                 || desktopMouseAttack
                 || touchAttack;
 
-            if (!attackPressed || attackCooldownTimer > 0f) return;
+            if (!rangedPressed || attackCooldownTimer > 0f) return;
             TriggerBanAttack();
+        }
+
+        public void TriggerMeleeSwing()
+        {
+            if (swingCooldownTimer > 0f) return;
+
+            swingCooldownTimer = swingCooldown;
+            attackAnimTimer = 0.24f;
+
+            // Impulso visual de bateo / swing arcade
+            transform.localScale = new Vector3(baseScale.x * 1.18f, baseScale.y * 0.9f, baseScale.z);
+
+            if (swingHitbox != null)
+            {
+                swingHitbox.ExecuteSwing(FacingDirection, this);
+            }
+
+            PlaySfx(attackSfx);
+        }
+
+        public void GrantBriefParryGrace(float duration)
+        {
+            parryGraceTimer = Mathf.Max(parryGraceTimer, duration);
         }
 
         public void TriggerBanAttack()

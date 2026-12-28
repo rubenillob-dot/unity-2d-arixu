@@ -66,5 +66,13 @@ namespace Arixu.Gameplay
                 Destroy(gameObject);
             }
         }
+
+        public void ParryBySwing()
+        {
+            GameManager.Instance?.AddScore(15);
+            SimpleParticleBurst.Spawn(transform.position, new Color(0f, 0.9f, 1f), 12, 5f, 0.35f);
+            if (CameraShake2D.Instance != null) CameraShake2D.Instance.Shake(0.08f, 0.1f);
+            Destroy(gameObject);
+        }
     }
 }

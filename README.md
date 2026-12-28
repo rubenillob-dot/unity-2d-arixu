@@ -30,11 +30,12 @@ Juego arcade 2D en pantalla fija inspirado en el estilo **Fernanfloo** con temá
 
 | Acción | PC | Android (Táctil) |
 | --- | --- | --- |
-| Mover a la izquierda | `A` o `Flecha Izquierda (←)` | Botón `Izq` (abajo-izq) |
-| Mover a la derecha | `D` o `Flecha Derecha (→)` | Botón `Der` (abajo-izq) |
-| Saltar | `Espacio` o `Flecha Arriba (↑)` | Botón `Saltar` (abajo-der) |
-| Atacar / Lanzar arma | `J`, `K`, `Z`, `X`, `Shift` o `Click` | Botón `BAN/Atacar` (abajo-der) |
-| Cambiar arma | `Q` / `E` o teclas `1`–`5` | Botón `ARMA` (abajo-der) |
+| Mover a la izquierda / derecha | `A` / `D` o `←` / `→` | Botones `Izq` / `Der` (abajo-izq) |
+| Saltar | `Flecha Arriba (↑)` o `W` | Botón `Saltar` (abajo-der) |
+| Golpear / Desviar bombas (Pala / Parry) | **`Espacio`** | Botón `Atacar` (abajo-der) |
+| Agacharse (esquivar) | `S` o `Flecha Abajo (↓)` | Botón `BAJAR` (abajo-izq) |
+| Lanzar arma a distancia | `J`, `K`, `Z`, `X`, `Shift` o `Click` | Botón `Atacar` (abajo-der) |
+| Cambiar arma / Cambiar estilo | `Q` / `E` o `1`–`5` · `C` | Botón `ARMA` / Menú Pausa |
 | Pausa / Ajustes | `P` o `Esc` | Botón `||` (arriba-der) |
 
 ## Acceso directo y pruebas rápidas

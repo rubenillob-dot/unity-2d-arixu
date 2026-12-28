@@ -31,14 +31,13 @@ namespace Arixu.UI
 
         public const string DefaultControlsExplanation =
             "CONTROLES EN PC:\n" +
-            "• Mover a la izquierda: A  o  Flecha Izquierda (←)\n" +
-            "• Mover a la derecha: D  o  Flecha Derecha (→)\n" +
-            "• Saltar: Espacio  o  Flecha Arriba (↑)\n" +
+            "• Mover: A / D  o  Flechas (← / →)\n" +
+            "• Saltar: Flecha Arriba (↑)  o  W\n" +
+            "• Golpear / Desviar bombas con pala: ESPACIO\n" +
             "• Agacharse (esquivar): S  o  Flecha Abajo (↓)\n" +
-            "• Atacar / Lanzar arma: J, K, Z, X, Shift  o  Click\n" +
-            "• Cambiar arma: Q / E  o  1-5   |   Cambiar estilo: C   |   Pausa: P / Esc\n\n" +
+            "• Lanzar arma: J / Shift / Click  |  Cambiar arma: Q / E o 1-5  |  Estilo: C  |  Pausa: P / Esc\n\n" +
             "CONTROLES EN ANDROID (TÁCTIL):\n" +
-            "• Izq / Der / Agachar (abajo-izq) · Saltar / Atacar / Arma (abajo-der) · Pausa (||)";
+            "• Izq / Der / Bajar (abajo-izq) · Saltar / Atacar (Pala + Arma) / Arma (abajo-der) · Pausa (||)";
 
         private bool suppressSliderCallback;
 

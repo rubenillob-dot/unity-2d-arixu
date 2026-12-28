@@ -348,8 +348,8 @@ namespace Arixu.UI
             if (banStatusText != null)
             {
                 banStatusText.text = readyProgress >= 0.99f
-                    ? $"{currentWeaponName} LISTA [J / Q-E]"
-                    : $"RECARGANDO {currentWeaponName}...";
+                    ? $"[ESPACIO] PALA · [J] {currentWeaponName}"
+                    : $"[ESPACIO] PALA · RECARGANDO...";
             }
         }
 

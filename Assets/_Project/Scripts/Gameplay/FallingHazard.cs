@@ -17,15 +17,24 @@ namespace Arixu.Gameplay
         [SerializeField] private float spinSpeed = 160f;
         [SerializeField] private float destroyBelowY = -6.2f;
 
-        [Header("Daño y Combate")]
+        [Header("Daño, Combate y Parry con Pala")]
         [SerializeField] private int damage = 1;
         [SerializeField] private bool canBeDestroyedByAttack = true;
+        [SerializeField] private bool canBeParriedWithSwing = true;
         [SerializeField] private int pointsOnDestroy = 15;
+        [SerializeField] private int parryPoints = 25;
+        [SerializeField] private int parryBills = 5;
 
         [Header("Audio (Opcional)")]
         [SerializeField] private AudioClip destroySfx;
 
-        public bool CanBeDestroyedByAttack => canBeDestroyedByAttack;
+        private bool isParried;
+        private Vector2 parriedVelocity;
+        private float parriedTimer;
+        private SpriteRenderer sr;
+
+        public bool CanBeDestroyedByAttack => canBeDestroyedByAttack && !isParried;
+        public bool CanBeParried => canBeParriedWithSwing && !isParried;
 
         public void Configure(float speed, int destroyPoints)
         {
@@ -35,6 +44,7 @@ namespace Arixu.Gameplay
 
         private void Awake()
         {
+            sr = GetComponentInChildren<SpriteRenderer>();
             Collider2D col = GetComponent<Collider2D>();
             col.isTrigger = true;
         }
@@ -46,12 +56,61 @@ namespace Arixu.Gameplay
                 return;
             }
 
+            if (isParried)
+            {
+                transform.position += (Vector3)(parriedVelocity * Time.deltaTime);
+                transform.Rotate(0f, 0f, -920f * Time.deltaTime);
+                parriedTimer += Time.deltaTime;
+                if (parriedTimer >= 0.85f || transform.position.y > 7.5f || Mathf.Abs(transform.position.x) > 13f)
+                {
+                    SimpleParticleBurst.Spawn(transform.position, new Color(1f, 0.84f, 0.04f), 14, 5.2f, 0.35f);
+                    Destroy(gameObject);
+                }
+                return;
+            }
+
             transform.position += Vector3.down * (fallSpeed * Time.deltaTime);
             transform.Rotate(0f, 0f, spinSpeed * Time.deltaTime);
 
             if (transform.position.y < destroyBelowY)
             {
                 Destroy(gameObject);
+            }
+        }
+
+        /// <summary>
+        /// Llamado al batear/desviar la bomba con ESPACIO (pala de pádel o arma de gimnasio).
+        /// Suma puntos + billetes y hace rebotar la bomba lejos del jugador (pudiendo dañar enemigos/jefes).
+        /// </summary>
+        public void DeflectBySwing(Vector2 launchVelocity)
+        {
+            if (isParried) return;
+            isParried = true;
+            parriedVelocity = launchVelocity;
+            parriedTimer = 0f;
+
+            if (sr != null)
+            {
+                sr.color = new Color(0f, 0.92f, 1f); // Destello neón cian al ser bateada
+            }
+
+            if (GameManager.Instance != null)
+            {
+                GameManager.Instance.AddScore(parryPoints);
+                GameManager.Instance.AddBills(parryBills);
+            }
+
+            SimpleParticleBurst.Spawn(transform.position, new Color(0f, 0.9f, 1f), 12, 5.4f, 0.38f);
+            SimpleParticleBurst.Spawn(transform.position, new Color(1f, 0.84f, 0.04f), 8, 4.6f, 0.34f);
+
+            if (CameraShake2D.Instance != null)
+            {
+                CameraShake2D.Instance.Shake(0.11f, 0.13f);
+            }
+
+            if (destroySfx != null)
+            {
+                AudioSource.PlayClipAtPoint(destroySfx, transform.position, 0.8f);
             }
         }
 
@@ -77,6 +136,28 @@ namespace Arixu.Gameplay
 
         private void OnTriggerEnter2D(Collider2D other)
         {
+            // Si fue bateada por la pala, puede golpear jefes o helicópteros al salir despedida
+            if (isParried)
+            {
+                BossController2D boss = other.GetComponent<BossController2D>();
+                if (boss != null)
+                {
+                    boss.TakeDamage(2);
+                    SimpleParticleBurst.Spawn(transform.position, new Color(1f, 0.18f, 0.58f), 18, 6f, 0.45f);
+                    Destroy(gameObject);
+                    return;
+                }
+
+                FlyingEnemy enemy = other.GetComponent<FlyingEnemy>();
+                if (enemy != null)
+                {
+                    enemy.TakeHit(2);
+                    SimpleParticleBurst.Spawn(transform.position, new Color(1f, 0.84f, 0.04f), 16, 5.5f, 0.4f);
+                    Destroy(gameObject);
+                }
+                return;
+            }
+
             PlayerController2D player = other.GetComponent<PlayerController2D>();
             if (player != null)
             {

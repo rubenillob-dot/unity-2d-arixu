@@ -518,8 +518,11 @@ namespace Arixu.EditorTools
             attackOrigin.transform.SetParent(playerGo.transform, false);
             attackOrigin.transform.localPosition = new Vector3(0f, 1.32f, 0f);
 
+            PadelSwingHitbox2D swingHitbox = playerGo.AddComponent<PadelSwingHitbox2D>();
+
             PlayerController2D playerCtrl = playerGo.AddComponent<PlayerController2D>();
             SerializedObject playerSo = new SerializedObject(playerCtrl);
+            playerSo.FindProperty("swingHitbox").objectReferenceValue = swingHitbox;
             playerSo.FindProperty("groundCheckPoint").objectReferenceValue = groundCheck.transform;
             playerSo.FindProperty("groundCheckSize").vector2Value = new Vector2(1.05f, 0.22f);
             playerSo.FindProperty("attackOrigin").objectReferenceValue = attackOrigin.transform;
@@ -688,70 +691,83 @@ namespace Arixu.EditorTools
             CreatePersistentAudioManager();
 
             Canvas canvas = CreateUiCanvas("MainMenu_Canvas");
-            CreateFullScreenImage(canvas.transform, "Background", art.backgroundLevel1, new Color(0.55f, 0.58f, 0.78f, 1f));
-            CreateFullScreenImage(canvas.transform, "NightTintOverlay", null, ArixuThemeColors.WithAlpha(ArixuThemeColors.PanelBase, 0.45f));
+
+            // Fondo protagonista a pantalla completa (pistas de pádel / azotea) sin recortes ni oscurecimiento excesivo
+            GameObject bgObj = new GameObject("Background");
+            bgObj.transform.SetParent(canvas.transform, false);
+            Image bgImg = bgObj.AddComponent<Image>();
+            bgImg.sprite = art.backgroundLevel1;
+            bgImg.color = Color.white;
+            bgImg.raycastTarget = false;
+            RectTransform bgRt = bgImg.rectTransform;
+            bgRt.anchorMin = Vector2.zero;
+            bgRt.anchorMax = Vector2.one;
+            bgRt.offsetMin = Vector2.zero;
+            bgRt.offsetMax = Vector2.zero;
+            AspectRatioFitter bgFitter = bgObj.AddComponent<AspectRatioFitter>();
+            bgFitter.aspectMode = AspectRatioFitter.AspectMode.EnvelopeParent;
+            bgFitter.aspectRatio = 16f / 9f;
+
+            // Viñeta nocturna muy suave (14%) para dar contraste a textos dejando las pistas 100% visibles
+            CreateFullScreenImage(canvas.transform, "NightTintOverlay", null, ArixuThemeColors.WithAlpha(ArixuThemeColors.PanelBase, 0.14f));
 
             RectTransform safeRoot = CreateSafeAreaRoot(canvas.transform);
 
-            // Tarjeta principal con paleta nocturna índigo + borde neón cian
-            RectTransform card = CreatePanel(safeRoot, "MenuCard", new Vector2(1560f, 880f), ArixuThemeColors.PanelBase);
-            AddNeonBorder(card.gameObject, ArixuThemeColors.NeonCyan, 3f);
-
-            // Barra superior de progreso guardado
-            RectTransform headerBar = CreateAnchoredPanel(card, "HeaderStatsBar",
+            // Barra superior compacta translúcida (58% opacidad)
+            RectTransform headerBar = CreateAnchoredPanel(safeRoot, "HeaderStatsBar",
                 new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f),
-                new Vector2(0f, -14f), new Vector2(-48f, 54f), ArixuThemeColors.SubPanel);
-            AddNeonBorder(headerBar.gameObject, ArixuThemeColors.WithAlpha(ArixuThemeColors.ArcadeGold, 0.75f), 2f);
+                new Vector2(0f, -14f), new Vector2(-64f, 54f), ArixuThemeColors.WithAlpha(ArixuThemeColors.TopHudGlass, 0.58f));
+            AddNeonBorder(headerBar.gameObject, ArixuThemeColors.WithAlpha(ArixuThemeColors.ArcadeGold, 0.8f), 2f);
             Text highScoreTxt = CreateText(headerBar, "HighScoreText", "RÉCORD: 0   |   MEJOR NIVEL: 1/3   |   BANCO: $0",
-                25, FontStyle.Bold, ArixuThemeColors.ArcadeGold, Vector2.zero, new Vector2(1380f, 44f));
+                25, FontStyle.Bold, ArixuThemeColors.ArcadeGold, Vector2.zero, new Vector2(1420f, 44f));
 
-            // COLUMNA IZQUIERDA: Logo oficial animado + título
+            // ZONA IZQUIERDA (sin caja opaca: el logo oficial flota limpio sobre el cielo y las pistas)
             Sprite heroLogo = art.logoArixu != null ? art.logoArixu : art.appIcon;
             if (heroLogo != null)
             {
-                Image logoImg = CreateUiImage(card, "OfficialLogo", heroLogo, new Vector2(-505f, 75f), new Vector2(410f, 410f));
+                Image logoImg = CreateUiImage(safeRoot, "OfficialLogo", heroLogo, new Vector2(-590f, 125f), new Vector2(360f, 360f));
                 logoImg.preserveAspect = true;
                 logoImg.gameObject.AddComponent<ArixuMenuCharacterFloat>();
             }
-            Text titleTxt = CreateText(card, "TitleText", "UNITY 2D\nARIXU", 56, FontStyle.Bold, ArixuThemeColors.TextPrimary, new Vector2(-505f, -215f), new Vector2(450f, 140f));
+            Text titleTxt = CreateText(safeRoot, "TitleText", "UNITY 2D\nARIXU", 56, FontStyle.Bold, ArixuThemeColors.TextPrimary, new Vector2(-590f, -110f), new Vector2(440f, 136f));
             Outline titleOutline = titleTxt.gameObject.AddComponent<Outline>();
             titleOutline.effectColor = ArixuThemeColors.ElectricMagenta;
-            titleOutline.effectDistance = new Vector2(3f, -3f);
-            CreateText(card, "SubtitleText", "ARCADE EDITION · ANDROID & PC", 20, FontStyle.Bold, ArixuThemeColors.NeonCyan, new Vector2(-505f, -315f), new Vector2(450f, 36f));
+            titleOutline.effectDistance = new Vector2(3.5f, -3.5f);
+            CreateText(safeRoot, "SubtitleText", "ARCADE EDITION · ANDROID & PC", 20, FontStyle.Bold, ArixuThemeColors.NeonCyan, new Vector2(-590f, -198f), new Vector2(440f, 36f));
 
-            // COLUMNA CENTRAL: 5 botones principales grandes (PC y Android)
-            Button playBtn = CreateThemedButton(card, "PlayButton", "▶  PLAY", new Vector2(0f, 200f), new Vector2(440f, 88f),
-                ArixuThemeColors.ElectricMagenta, ArixuThemeColors.TextPrimary, ArixuThemeColors.ArcadeGold, 36);
+            // ZONA CENTRAL COMPACTA Y SEMITRANSPARENTE (44% opacidad, elevada para dejar ver la pista abajo)
+            RectTransform buttonsPanel = CreatePanel(safeRoot, "MainButtonsPanel", new Vector2(486f, 504f), ArixuThemeColors.WithAlpha(ArixuThemeColors.PanelBase, 0.44f));
+            buttonsPanel.anchoredPosition = new Vector2(0f, 65f);
+            AddNeonBorder(buttonsPanel.gameObject, ArixuThemeColors.WithAlpha(ArixuThemeColors.NeonCyan, 0.9f), 2.5f);
 
-            Button levelsBtn = CreateThemedButton(card, "LevelsButton", "NIVELES (1 – 3)", new Vector2(0f, 92f), new Vector2(440f, 72f),
-                ArixuThemeColors.NeonCyan, ArixuThemeColors.PanelBase, ArixuThemeColors.TextPrimary, 28);
+            Button playBtn = CreateThemedButton(buttonsPanel, "PlayButton", "▶  PLAY", new Vector2(0f, 185f), new Vector2(436f, 84f),
+                ArixuThemeColors.ElectricMagenta, ArixuThemeColors.TextPrimary, ArixuThemeColors.ArcadeGold, 35);
 
-            Button audioBtn = CreateThemedButton(card, "AudioButton", "AUDIO: 85%", new Vector2(-114f, -4f), new Vector2(212f, 68f),
-                ArixuThemeColors.ViceGreen, ArixuThemeColors.PanelBase, ArixuThemeColors.TextPrimary, 23);
+            Button levelsBtn = CreateThemedButton(buttonsPanel, "LevelsButton", "NIVELES (1 – 3)", new Vector2(0f, 88f), new Vector2(436f, 68f),
+                ArixuThemeColors.NeonCyan, ArixuThemeColors.PanelBase, ArixuThemeColors.TextPrimary, 27);
+
+            Button audioBtn = CreateThemedButton(buttonsPanel, "AudioButton", "AUDIO: 85%", new Vector2(-112f, 2f), new Vector2(212f, 64f),
+                ArixuThemeColors.ViceGreen, ArixuThemeColors.PanelBase, ArixuThemeColors.TextPrimary, 22);
             Text audioBtnLabel = audioBtn.GetComponentInChildren<Text>();
 
-            Button settingsBtn = CreateThemedButton(card, "SettingsButton", "AJUSTES", new Vector2(114f, -4f), new Vector2(212f, 68f),
+            Button settingsBtn = CreateThemedButton(buttonsPanel, "SettingsButton", "AJUSTES", new Vector2(112f, 2f), new Vector2(212f, 64f),
                 ArixuThemeColors.NeonPurple, ArixuThemeColors.TextPrimary, ArixuThemeColors.NeonCyan, 24);
 
-            Button creditsBtn = CreateThemedButton(card, "CreditsButton", "RÉCORD / CRÉDITOS", new Vector2(0f, -96f), new Vector2(440f, 66f),
-                ArixuThemeColors.SubPanel, ArixuThemeColors.ArcadeGold, ArixuThemeColors.ArcadeGold, 25);
+            Button creditsBtn = CreateThemedButton(buttonsPanel, "CreditsButton", "RÉCORD / CRÉDITOS", new Vector2(0f, -84f), new Vector2(436f, 64f),
+                ArixuThemeColors.WithAlpha(ArixuThemeColors.SubPanel, 0.85f), ArixuThemeColors.ArcadeGold, ArixuThemeColors.ArcadeGold, 24);
 
-            Button quitBtn = CreateThemedButton(card, "QuitButton", "SALIR", new Vector2(0f, -184f), new Vector2(280f, 56f),
-                ArixuThemeColors.ButtonNeutral, ArixuThemeColors.TextSecondary, ArixuThemeColors.WithAlpha(ArixuThemeColors.NeonCyan, 0.55f), 22);
+            Button quitBtn = CreateThemedButton(buttonsPanel, "QuitButton", "SALIR", new Vector2(0f, -172f), new Vector2(260f, 54f),
+                ArixuThemeColors.WithAlpha(ArixuThemeColors.ButtonNeutral, 0.82f), ArixuThemeColors.TextSecondary, ArixuThemeColors.WithAlpha(ArixuThemeColors.NeonCyan, 0.6f), 22);
 
-            CreateText(card, "ControlsHintText",
-                "PC: A/← Izq · D/→ Der · Espacio/↑ Saltar · S/↓ Agachar · J Atacar · Q/E Arma\nANDROID: Controles táctiles en pantalla · Detalles completos en AJUSTES",
-                18, FontStyle.Normal, ArixuThemeColors.TextSecondary, new Vector2(0f, -295f), new Vector2(540f, 78f));
+            // ZONA DERECHA COMPACTA Y SEMITRANSPARENTE (48% opacidad, dejando visible el club de pádel debajo)
+            RectTransform skinBox = CreatePanel(safeRoot, "SkinSelectorBox", new Vector2(390f, 494f), ArixuThemeColors.WithAlpha(ArixuThemeColors.SubPanel, 0.48f));
+            skinBox.anchoredPosition = new Vector2(595f, 65f);
+            AddNeonBorder(skinBox.gameObject, ArixuThemeColors.WithAlpha(ArixuThemeColors.ElectricMagenta, 0.92f), 2.5f);
 
-            // COLUMNA DERECHA: Vista previa animada del personaje + selector de 3 estilos
-            RectTransform skinBox = CreatePanel(card, "SkinSelectorBox", new Vector2(440f, 560f), ArixuThemeColors.SubPanel);
-            skinBox.anchoredPosition = new Vector2(505f, -18f);
-            AddNeonBorder(skinBox.gameObject, ArixuThemeColors.ElectricMagenta, 3f);
-
-            Text skinNameTxt = CreateText(skinBox, "SkinNameText", "ESTILO 1/3: MONO PÁDEL", 22, FontStyle.Bold, ArixuThemeColors.NeonCyan, new Vector2(0f, 235f), new Vector2(410f, 44f));
+            Text skinNameTxt = CreateText(skinBox, "SkinNameText", "ESTILO 1/3: MONO PÁDEL", 21, FontStyle.Bold, ArixuThemeColors.NeonCyan, new Vector2(0f, 208f), new Vector2(360f, 40f));
 
             Sprite initialSkinSprite = art.skinPadelIdle != null ? art.skinPadelIdle : art.playerImArixu;
-            Image skinPreviewImg = CreateUiImage(skinBox, "SkinPreviewImage", initialSkinSprite, new Vector2(0f, -15f), new Vector2(310f, 370f));
+            Image skinPreviewImg = CreateUiImage(skinBox, "SkinPreviewImage", initialSkinSprite, new Vector2(0f, -6f), new Vector2(275f, 330f));
             skinPreviewImg.preserveAspect = true;
             ArixuMenuCharacterFloat charFloat = skinPreviewImg.gameObject.AddComponent<ArixuMenuCharacterFloat>();
             SerializedObject cfSo = new SerializedObject(charFloat);
@@ -759,11 +775,20 @@ namespace Arixu.EditorTools
             cfSo.FindProperty("floatAmplitude").floatValue = 7f;
             cfSo.ApplyModifiedPropertiesWithoutUndo();
 
-            Button prevSkinBtn = CreateThemedButton(skinBox, "PrevSkinButton", "<", new Vector2(-175f, -15f), new Vector2(64f, 76f),
-                ArixuThemeColors.NeonPurple, ArixuThemeColors.TextPrimary, ArixuThemeColors.NeonCyan, 32);
-            Button nextSkinBtn = CreateThemedButton(skinBox, "NextSkinButton", ">", new Vector2(175f, -15f), new Vector2(64f, 76f),
-                ArixuThemeColors.NeonPurple, ArixuThemeColors.TextPrimary, ArixuThemeColors.NeonCyan, 32);
-            CreateText(skinBox, "SkinTip", "Elige vestimenta antes de jugar (o pulsa C en partida)", 16, FontStyle.Normal, ArixuThemeColors.TextSecondary, new Vector2(0f, -242f), new Vector2(400f, 40f));
+            Button prevSkinBtn = CreateThemedButton(skinBox, "PrevSkinButton", "<", new Vector2(-152f, -6f), new Vector2(58f, 70f),
+                ArixuThemeColors.NeonPurple, ArixuThemeColors.TextPrimary, ArixuThemeColors.NeonCyan, 30);
+            Button nextSkinBtn = CreateThemedButton(skinBox, "NextSkinButton", ">", new Vector2(152f, -6f), new Vector2(58f, 70f),
+                ArixuThemeColors.NeonPurple, ArixuThemeColors.TextPrimary, ArixuThemeColors.NeonCyan, 30);
+            CreateText(skinBox, "SkinTip", "Vestimenta (o pulsa C en partida)", 16, FontStyle.Normal, ArixuThemeColors.TextPrimary, new Vector2(0f, -214f), new Vector2(350f, 34f));
+
+            // Barra inferior fina de controles (62% opacidad) sin tapar la pista
+            RectTransform footerBar = CreateAnchoredPanel(safeRoot, "ControlsFooterBar",
+                new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(0.5f, 0f),
+                new Vector2(0f, 12f), new Vector2(-64f, 46f), ArixuThemeColors.WithAlpha(ArixuThemeColors.TopHudGlass, 0.62f));
+            AddNeonBorder(footerBar.gameObject, ArixuThemeColors.WithAlpha(ArixuThemeColors.NeonCyan, 0.55f), 1.5f);
+            CreateText(footerBar, "ControlsHintText",
+                "PC: Mover (A/D o ←/→) · Saltar (↑ / W) · Golpear/Desviar bombas (ESPACIO) · Agachar (S/↓) · Lanzar (J) · Arma (Q/E)   |   ANDROID: Táctil",
+                19, FontStyle.Bold, ArixuThemeColors.TextPrimary, Vector2.zero, new Vector2(1740f, 38f));
 
             // SUBPANEL 1: Selección de Niveles (1–3)
             RectTransform levelsPanel = CreatePanel(safeRoot, "LevelsSelectPanel", new Vector2(820f, 620f), ArixuThemeColors.PanelBase);
@@ -1089,7 +1114,7 @@ namespace Arixu.EditorTools
             banFillRt.offsetMin = new Vector2(74f, 6f);
             banFillRt.offsetMax = new Vector2(-10f, 0f);
 
-            Text banStatusTxt = CreateText(banBox, "BanStatusText", "PALA DE PÁDEL LISTA [J / Q-E]", 19, FontStyle.Bold, ArixuThemeColors.TextPrimary, new Vector2(32f, 9f), new Vector2(335f, 34f));
+            Text banStatusTxt = CreateText(banBox, "BanStatusText", "[ESPACIO] PALA · [J] PALA DE PÁDEL", 18, FontStyle.Bold, ArixuThemeColors.TextPrimary, new Vector2(32f, 9f), new Vector2(335f, 34f));
 
             // Controles táctiles Android (visibles también en Editor para pruebas rápidas)
             TouchControlsUI touchControls = BuildTouchControls(safeRoot, art);

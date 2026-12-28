@@ -134,6 +134,7 @@ GameObject:
   - component: {fileID: 7578965859930389535}
   - component: {fileID: 1415495544018128891}
   - component: {fileID: 2042635620620085142}
+  - component: {fileID: 8072961327525982935}
   - component: {fileID: 8737703451463786682}
   - component: {fileID: 8216123781100217037}
   m_Layer: 7
@@ -234,6 +235,24 @@ BoxCollider2D:
   m_AutoTiling: 0
   m_Size: {x: 1.15, y: 2.32}
   m_EdgeRadius: 0
+--- !u!114 &8072961327525982935
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2831143342555142221}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c09573e555ea05d429a97ef21b514f66, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Arixu.Player.PadelSwingHitbox2D
+  swingOffset: {x: 0.85, y: 0.35}
+  swingRadius: 1.95
+  activeDuration: 0.19
+  parryLaunchSpeed: 14.5
+  arcPrimaryColor: {r: 0, g: 0.9, b: 1, a: 0.92}
+  arcHitFlashColor: {r: 1, g: 0.18, b: 0.58, a: 1}
 --- !u!114 &8737703451463786682
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -261,6 +280,8 @@ MonoBehaviour:
   groundLayer:
     serializedVersion: 2
     m_Bits: 64
+  swingHitbox: {fileID: 8072961327525982935}
+  swingCooldown: 0.42
   banProjectilePrefab: {fileID: 5297122672269333490, guid: ae253cc4b7fb0434289fdd5ce548fba0, type: 3}
   attackOrigin: {fileID: 6098129376834703663}
   availableWeapons:
