@@ -24,6 +24,8 @@ namespace Arixu.EditorTools
         private const string PrefabsFolder = "Assets/_Project/Prefabs";
         private const string ScenesFolder = "Assets/_Project/Scenes";
         private const string LevelsFolder = "Assets/_Project/ScriptableObjects/Levels";
+        private const string WeaponsFolder = "Assets/_Project/ScriptableObjects/Weapons";
+        private const string BossesFolder = "Assets/_Project/ScriptableObjects/Bosses";
 
         private struct PrefabBundle
         {
@@ -34,6 +36,8 @@ namespace Arixu.EditorTools
             public Collectible HeartPickup;
             public FallingHazard Hazard;
             public FlyingEnemy Helicopter;
+            public BossController2D Boss;
+            public BossProjectile2D BossProjectile;
         }
 
         [MenuItem("Tools/Arixu/2. Build Base Project (Prefabs + Levels + Scenes)", false, 20)]
@@ -42,6 +46,8 @@ namespace Arixu.EditorTools
             EnsureFolderExists(PrefabsFolder);
             EnsureFolderExists(ScenesFolder);
             EnsureFolderExists(LevelsFolder);
+            EnsureFolderExists(WeaponsFolder);
+            EnsureFolderExists(BossesFolder);
 
             ConfigurePlayerSettings();
             ArixuAndroidBuildTools.ConfigureAndroidSettings();
@@ -49,8 +55,10 @@ namespace Arixu.EditorTools
             ConfigurePhysics2DMatrix();
 
             ArtAssetRegistry art = ArixuIncomingArtImporter.SyncIncomingArt(false);
-            List<LevelConfig> levels = BuildOrUpdateLevelConfigs(art);
-            PrefabBundle prefabs = BuildOrUpdatePrefabs(art);
+            List<WeaponConfig> weapons = BuildOrUpdateWeaponConfigs(art);
+            List<BossConfig> bosses = BuildOrUpdateBossConfigs(art);
+            List<LevelConfig> levels = BuildOrUpdateLevelConfigs(art, bosses);
+            PrefabBundle prefabs = BuildOrUpdatePrefabs(art, weapons);
 
             string mainMenuPath = $"{ScenesFolder}/{GameTagsAndLayers.SceneMainMenu}.unity";
             string gameScenePath = $"{ScenesFolder}/{GameTagsAndLayers.SceneGame}.unity";
@@ -66,18 +74,22 @@ namespace Arixu.EditorTools
             AssetDatabase.Refresh();
 
             EditorSceneManager.OpenScene(gameScenePath, OpenSceneMode.Single);
-            Debug.Log("[Arixu Builder] ¡Proyecto base generado con éxito! Escenas MainMenu, GameScene y GameOver listas. Pulsa Play para probar.");
+            Debug.Log("[Arixu Builder] ¡Proyecto base generado con éxito! Armas de gimnasio/pádel, billetes estilo GTA VI, 4 jefes parodia, Ajustes y escenas listos.");
         }
 
         [MenuItem("Tools/Arixu/3. Rebuild GameScene Only", false, 30)]
         public static void RebuildGameSceneOnly()
         {
+            EnsureFolderExists(WeaponsFolder);
+            EnsureFolderExists(BossesFolder);
             EnsureTagsAndLayers();
             ConfigurePhysics2DMatrix();
 
             ArtAssetRegistry art = ArixuIncomingArtImporter.SyncIncomingArt(false);
-            List<LevelConfig> levels = BuildOrUpdateLevelConfigs(art);
-            PrefabBundle prefabs = BuildOrUpdatePrefabs(art);
+            List<WeaponConfig> weapons = BuildOrUpdateWeaponConfigs(art);
+            List<BossConfig> bosses = BuildOrUpdateBossConfigs(art);
+            List<LevelConfig> levels = BuildOrUpdateLevelConfigs(art, bosses);
+            PrefabBundle prefabs = BuildOrUpdatePrefabs(art, weapons);
 
             string gameScenePath = $"{ScenesFolder}/{GameTagsAndLayers.SceneGame}.unity";
             BuildGameScene(gameScenePath, art, levels, prefabs);
@@ -114,7 +126,8 @@ namespace Arixu.EditorTools
                 GameTagsAndLayers.TagPlayerProjectile,
                 GameTagsAndLayers.TagGround,
                 GameTagsAndLayers.TagWall,
-                GameTagsAndLayers.TagHealthPickup
+                GameTagsAndLayers.TagHealthPickup,
+                GameTagsAndLayers.TagBoss
             };
 
             foreach (string tag in requiredTags)
@@ -196,7 +209,126 @@ namespace Arixu.EditorTools
             }
         }
 
-        private static List<LevelConfig> BuildOrUpdateLevelConfigs(ArtAssetRegistry art)
+        private static List<WeaponConfig> BuildOrUpdateWeaponConfigs(ArtAssetRegistry art)
+        {
+            return new List<WeaponConfig>
+            {
+                CreateOrUpdateWeapon($"{WeaponsFolder}/Weapon_01_PalaPadel.asset",
+                    "padel_racket", "Pala de Pádel", "Rápida y equilibrada para esquivar y rematar en el aire.",
+                    art.weaponPadel, new Color(0.65f, 0.35f, 1f), 1, 0.85f, 14f, 540f, 0.9f, 1, 0f, false, 0f, 0),
+
+                CreateOrUpdateWeapon($"{WeaponsFolder}/Weapon_02_Mancuerna.asset",
+                    "gym_dumbbell", "Mancuerna Doble", "Lanza 2 mancuernas en abanico para cubrir más cielo.",
+                    art.weaponDumbbell, new Color(0.22f, 0.78f, 1f), 1, 1.1f, 12.8f, 680f, 0.85f, 2, 16f, false, 0f, 25),
+
+                CreateOrUpdateWeapon($"{WeaponsFolder}/Weapon_03_Kettlebell.asset",
+                    "gym_kettlebell", "Pesa Rusa 16kg", "Impacto pesado (daño 2) con ligero arco demoledor contra jefes.",
+                    art.weaponKettlebell, new Color(1f, 0.78f, 0.15f), 2, 1.35f, 14.5f, 420f, 0.95f, 1, 0f, false, 4.5f, 50),
+
+                CreateOrUpdateWeapon($"{WeaponsFolder}/Weapon_04_DiscoGym.asset",
+                    "gym_plate", "Disco Olímpico 20kg", "Disco perforante que atraviesa peligros y golpea fuerte (daño 2).",
+                    art.weaponWeightPlate, new Color(0.95f, 0.25f, 0.25f), 2, 1.5f, 12.5f, 760f, 1.0f, 1, 0f, true, 0f, 80),
+
+                CreateOrUpdateWeapon($"{WeaponsFolder}/Weapon_05_MartilloBan.asset",
+                    "ban_hammer", "Martillo BAN", "El ataque icónico de ImArixu: veloz y contundente (daño 2).",
+                    art.attackBan, new Color(0.96f, 0.25f, 0.55f), 2, 1.15f, 14.8f, 600f, 0.95f, 1, 0f, false, 0f, 0)
+            };
+        }
+
+        private static WeaponConfig CreateOrUpdateWeapon(
+            string assetPath, string id, string displayName, string description, Sprite sprite,
+            Color burstCol, int damage, float cooldown, float speed, float spin, float scale,
+            int count, float spread, bool piercing, float gravityPull, int unlockCost)
+        {
+            WeaponConfig cfg = AssetDatabase.LoadAssetAtPath<WeaponConfig>(assetPath);
+            if (cfg == null)
+            {
+                cfg = ScriptableObject.CreateInstance<WeaponConfig>();
+                AssetDatabase.CreateAsset(cfg, assetPath);
+            }
+
+            cfg.weaponId = id;
+            cfg.displayName = displayName;
+            cfg.description = description;
+            cfg.iconSprite = sprite;
+            cfg.projectileSprite = sprite;
+            cfg.projectileTint = Color.white;
+            cfg.burstColor = burstCol;
+            cfg.damage = damage;
+            cfg.cooldown = cooldown;
+            cfg.projectileSpeed = speed;
+            cfg.spinSpeed = spin;
+            cfg.projectileScale = scale;
+            cfg.projectileCount = count;
+            cfg.spreadAngle = spread;
+            cfg.piercing = piercing;
+            cfg.gravityPull = gravityPull;
+            cfg.unlockCostBills = unlockCost;
+
+            EditorUtility.SetDirty(cfg);
+            return cfg;
+        }
+
+        private static List<BossConfig> BuildOrUpdateBossConfigs(ArtAssetRegistry art)
+        {
+            return new List<BossConfig>
+            {
+                CreateOrUpdateBoss($"{BossesFolder}/Boss_01_AeroBus.asset",
+                    "aero_bus", "EL AERO-BUS TROLL", "Jefe Nivel 1 · Bombardeo Aéreo",
+                    art.bossAeroBus, BossAttackPattern.CarpetDropSweep, 12, 3.8f, 1.6f, 5.8f,
+                    new Color(0.25f, 0.78f, 1f), 200, 25, 2.3f),
+
+                CreateOrUpdateBoss($"{BossesFolder}/Boss_02_StormCore.asset",
+                    "storm_core", "NÚCLEO DE LA TORMENTA", "Jefe Nivel 2 · Ráfagas Violetas",
+                    art.bossStormCore, BossAttackPattern.StormPulseVolley, 16, 4.3f, 1.5f, 6.4f,
+                    new Color(0.75f, 0.28f, 1f), 300, 40, 2.15f),
+
+                CreateOrUpdateBoss($"{BossesFolder}/Boss_03_MegaLlama.asset",
+                    "mega_llama", "MEGA-LLAMA PIÑATA", "Jefe Nivel 3 · Lluvia de Botín y Bombas",
+                    art.bossMegaLlama, BossAttackPattern.PinataChaosBounce, 20, 4.8f, 1.35f, 6.6f,
+                    new Color(0.96f, 0.35f, 0.75f), 400, 60, 2.2f),
+
+                CreateOrUpdateBoss($"{BossesFolder}/Boss_04_MechaTitan.asset",
+                    "mecha_titan", "MECHA-TITÁN PARODIA", "Jefe Nivel 4 · Salva Total",
+                    art.bossMechaTitan, BossAttackPattern.MechaBarrage, 26, 4.6f, 1.25f, 7.2f,
+                    new Color(1f, 0.42f, 0.18f), 550, 80, 2.4f)
+            };
+        }
+
+        private static BossConfig CreateOrUpdateBoss(
+            string assetPath, string id, string bossName, string subtitle, Sprite sprite,
+            BossAttackPattern pattern, int maxHp, float moveSpeed, float attackInterval, float projSpeed,
+            Color projTint, int rewardScore, int rewardBills, float scale)
+        {
+            BossConfig cfg = AssetDatabase.LoadAssetAtPath<BossConfig>(assetPath);
+            if (cfg == null)
+            {
+                cfg = ScriptableObject.CreateInstance<BossConfig>();
+                AssetDatabase.CreateAsset(cfg, assetPath);
+            }
+
+            cfg.bossId = id;
+            cfg.bossName = bossName;
+            cfg.subtitle = subtitle;
+            cfg.bossSprite = sprite;
+            cfg.bossTint = Color.white;
+            cfg.enrageTint = new Color(1f, 0.48f, 0.48f);
+            cfg.bossScale = scale;
+            cfg.attackPattern = pattern;
+            cfg.maxHealth = maxHp;
+            cfg.moveSpeed = moveSpeed;
+            cfg.attackInterval = attackInterval;
+            cfg.enrageHealthPercent = 0.4f;
+            cfg.projectileTint = projTint;
+            cfg.projectileSpeed = projSpeed;
+            cfg.rewardScore = rewardScore;
+            cfg.rewardBills = rewardBills;
+
+            EditorUtility.SetDirty(cfg);
+            return cfg;
+        }
+
+        private static List<LevelConfig> BuildOrUpdateLevelConfigs(ArtAssetRegistry art, List<BossConfig> bosses)
         {
             var list = new List<LevelConfig>
             {
@@ -204,19 +336,25 @@ namespace Arixu.EditorTools
                     $"{LevelsFolder}/Level_01_DirectoTranquilo.asset",
                     1, "Directo Tranquilo", art.backgroundLevel1, Color.white, Color.white,
                     150, 1.15f, 0.70f, 4.4f, 3.3f, 3.6f, 1, false,
-                    48f, 36f, 12f, 8f, 10, 15, 30),
+                    48f, 36f, 12f, 8f, 10, 5, 15, 30, bosses.Count > 0 ? bosses[0] : null),
 
                 CreateOrUpdateLevel(
                     $"{LevelsFolder}/Level_02_ChatDescontrolado.asset",
                     2, "Chat Descontrolado", art.backgroundLevel2, Color.white, new Color(0.95f, 0.85f, 1f),
-                    400, 0.90f, 0.52f, 5.6f, 3.9f, 4.5f, 2, true,
-                    42f, 42f, 18f, 9f, 15, 20, 40),
+                    500, 0.90f, 0.52f, 5.6f, 3.9f, 4.5f, 2, true,
+                    42f, 42f, 18f, 9f, 15, 10, 20, 40, bosses.Count > 1 ? bosses[1] : null),
 
                 CreateOrUpdateLevel(
                     $"{LevelsFolder}/Level_03_CaosTotal.asset",
                     3, "Caos Total en Stream", art.backgroundLevel3, Color.white, new Color(1f, 0.82f, 0.78f),
-                    750, 0.72f, 0.38f, 6.8f, 4.5f, 5.4f, 3, true,
-                    38f, 46f, 24f, 10f, 20, 25, 50)
+                    950, 0.74f, 0.40f, 6.6f, 4.4f, 5.2f, 3, true,
+                    38f, 46f, 24f, 10f, 20, 15, 25, 50, bosses.Count > 2 ? bosses[2] : null),
+
+                CreateOrUpdateLevel(
+                    $"{LevelsFolder}/Level_04_FinalMecha.asset",
+                    4, "Tormenta Mecha", art.backgroundLevel2, new Color(1f, 0.82f, 0.95f), new Color(1f, 0.72f, 0.72f),
+                    1500, 0.65f, 0.34f, 7.2f, 4.8f, 5.8f, 3, true,
+                    36f, 48f, 26f, 12f, 25, 20, 30, 60, bosses.Count > 3 ? bosses[3] : null)
             };
 
             return list;
@@ -242,8 +380,10 @@ namespace Arixu.EditorTools
             float flyingW,
             float heartW,
             int coinPts,
+            int billVal,
             int hazardPts,
-            int flyingPts)
+            int flyingPts,
+            BossConfig boss)
         {
             LevelConfig cfg = AssetDatabase.LoadAssetAtPath<LevelConfig>(assetPath);
             if (cfg == null)
@@ -274,14 +414,17 @@ namespace Arixu.EditorTools
             cfg.flyingEnemyWeight = flyingW;
             cfg.heartPickupWeight = heartW;
             cfg.coinPoints = coinPts;
+            cfg.billValue = billVal;
             cfg.hazardDestroyPoints = hazardPts;
             cfg.flyingEnemyKillPoints = flyingPts;
+            cfg.levelBoss = boss;
+            cfg.spawnBossAtLevelGoal = boss != null;
 
             EditorUtility.SetDirty(cfg);
             return cfg;
         }
 
-        private static PrefabBundle BuildOrUpdatePrefabs(ArtAssetRegistry art)
+        private static PrefabBundle BuildOrUpdatePrefabs(ArtAssetRegistry art, List<WeaponConfig> weapons)
         {
             var bundle = new PrefabBundle();
 
@@ -323,6 +466,12 @@ namespace Arixu.EditorTools
             playerSo.FindProperty("attackOrigin").objectReferenceValue = attackOrigin.transform;
             playerSo.FindProperty("banProjectilePrefab").objectReferenceValue = bundle.BanProjectile;
             playerSo.FindProperty("spriteRenderer").objectReferenceValue = playerGo.GetComponent<SpriteRenderer>();
+            SerializedProperty weaponsProp = playerSo.FindProperty("availableWeapons");
+            weaponsProp.arraySize = weapons.Count;
+            for (int i = 0; i < weapons.Count; i++)
+            {
+                weaponsProp.GetArrayElementAtIndex(i).objectReferenceValue = weapons[i];
+            }
             int groundLayerIdx = LayerMask.NameToLayer(GameTagsAndLayers.LayerGround);
             if (groundLayerIdx >= 0)
             {
@@ -339,17 +488,19 @@ namespace Arixu.EditorTools
             simbaGo.AddComponent<SimbaCompanion2D>();
             bundle.Simba = SaveAndDestroyTempPrefab(simbaGo, $"{PrefabsFolder}/Companion_Simba.prefab");
 
-            // 4. Moneda Coleccionable
-            GameObject coinGo = CreateSpriteObject("Collectible_Coin", art.coin, GameTagsAndLayers.SortingGameplay, 4, 0.8f);
+            // 4. Billete Coleccionable estilo GTA VI ($)
+            Sprite billSprite = art.viceBill != null ? art.viceBill : art.coin;
+            GameObject coinGo = CreateSpriteObject("Collectible_Coin", billSprite, GameTagsAndLayers.SortingGameplay, 4, 0.92f);
             coinGo.tag = GameTagsAndLayers.TagCollectible;
             SetLayerSafe(coinGo, GameTagsAndLayers.LayerCollectible);
             CircleCollider2D coinCol = coinGo.AddComponent<CircleCollider2D>();
             coinCol.isTrigger = true;
-            coinCol.radius = 0.4f;
+            coinCol.radius = 0.44f;
             Collectible coinComp = coinGo.AddComponent<Collectible>();
             SerializedObject coinSo = new SerializedObject(coinComp);
-            coinSo.FindProperty("collectibleType").enumValueIndex = (int)CollectibleType.Coin;
+            coinSo.FindProperty("collectibleType").enumValueIndex = (int)CollectibleType.ViceBill;
             coinSo.FindProperty("pointValue").intValue = 10;
+            coinSo.FindProperty("billValue").intValue = 5;
             coinSo.ApplyModifiedPropertiesWithoutUndo();
             bundle.Coin = SaveAndDestroyTempPrefab(coinGo, $"{PrefabsFolder}/Collectible_Coin.prefab").GetComponent<Collectible>();
 
@@ -387,6 +538,26 @@ namespace Arixu.EditorTools
             heliGo.AddComponent<FlyingEnemy>();
             bundle.Helicopter = SaveAndDestroyTempPrefab(heliGo, $"{PrefabsFolder}/Enemy_Helicopter.prefab").GetComponent<FlyingEnemy>();
 
+            // 8. Proyectil de Jefe
+            GameObject bossProjGo = CreateSpriteObject("Boss_Projectile", art.bossProjectile, GameTagsAndLayers.SortingGameplay, 8, 0.72f);
+            bossProjGo.tag = GameTagsAndLayers.TagHazard;
+            SetLayerSafe(bossProjGo, GameTagsAndLayers.LayerHazard);
+            CircleCollider2D bpCol = bossProjGo.AddComponent<CircleCollider2D>();
+            bpCol.isTrigger = true;
+            bpCol.radius = 0.36f;
+            bossProjGo.AddComponent<BossProjectile2D>();
+            bundle.BossProjectile = SaveAndDestroyTempPrefab(bossProjGo, $"{PrefabsFolder}/Boss_Projectile.prefab").GetComponent<BossProjectile2D>();
+
+            // 9. Jefe Modular (configurado al vuelo con BossConfig)
+            GameObject bossGo = CreateSpriteObject("Boss_Modular", art.bossAeroBus, GameTagsAndLayers.SortingGameplay, 9, 2.2f);
+            bossGo.tag = GameTagsAndLayers.TagBoss;
+            SetLayerSafe(bossGo, GameTagsAndLayers.LayerFlyingEnemy);
+            BoxCollider2D bossCol = bossGo.AddComponent<BoxCollider2D>();
+            bossCol.isTrigger = true;
+            bossCol.size = new Vector2(1.9f, 1.35f);
+            bossGo.AddComponent<BossController2D>();
+            bundle.Boss = SaveAndDestroyTempPrefab(bossGo, $"{PrefabsFolder}/Boss_Modular.prefab").GetComponent<BossController2D>();
+
             return bundle;
         }
 
@@ -420,17 +591,22 @@ namespace Arixu.EditorTools
             Text highScoreTxt = CreateText(card, "HighScoreText", "RÉCORD: 0  |  MEJOR NIVEL: 1", 30, FontStyle.Bold, new Color(1f, 0.85f, 0.28f), new Vector2(0, 40), new Vector2(760, 60));
 
             CreateText(card, "ControlsText",
-                "CONTROLES (ANDROID Y PC):\nTáctil: Botones en pantalla (Izq / Der / Saltar / BAN)\nTeclado: A/D o Flechas · Espacio/W: Saltar · J/Shift: BAN · P/Esc: Pausa",
-                22, FontStyle.Normal, new Color(0.85f, 0.9f, 1f), new Vector2(0, -45), new Vector2(840, 100));
+                "PC: A/← Izq · D/→ Der · Espacio/↑ Saltar · J/Shift Atacar · Q/E o 1-5 Cambiar Arma\nANDROID: Controles táctiles en pantalla (ver detalles en AJUSTES)",
+                21, FontStyle.Normal, new Color(0.85f, 0.9f, 1f), new Vector2(0, -35), new Vector2(850, 90));
 
-            Button playBtn = CreateButton(card, "PlayButton", "JUGAR", new Vector2(0, -165), new Vector2(360, 82), new Color(0.58f, 0.22f, 0.92f));
-            Button quitBtn = CreateButton(card, "QuitButton", "SALIR", new Vector2(0, -265), new Vector2(260, 64), new Color(0.28f, 0.32f, 0.44f));
+            Button playBtn = CreateButton(card, "PlayButton", "JUGAR", new Vector2(0, -135), new Vector2(360, 78), new Color(0.58f, 0.22f, 0.92f));
+            Button settingsBtn = CreateButton(card, "SettingsButton", "AJUSTES", new Vector2(-150, -235), new Vector2(270, 66), new Color(0.18f, 0.56f, 0.78f));
+            Button quitBtn = CreateButton(card, "QuitButton", "SALIR", new Vector2(150, -235), new Vector2(270, 66), new Color(0.28f, 0.32f, 0.44f));
+
+            SettingsMenuController settingsMenu = BuildSettingsOverlay(canvas.transform);
 
             MainMenuController ctrl = canvas.gameObject.AddComponent<MainMenuController>();
             SerializedObject so = new SerializedObject(ctrl);
             so.FindProperty("highScoreText").objectReferenceValue = highScoreTxt;
             so.FindProperty("playButton").objectReferenceValue = playBtn;
+            so.FindProperty("settingsButton").objectReferenceValue = settingsBtn;
             so.FindProperty("quitButton").objectReferenceValue = quitBtn;
+            so.FindProperty("settingsMenu").objectReferenceValue = settingsMenu;
             so.ApplyModifiedPropertiesWithoutUndo();
 
             EditorSceneManager.SaveScene(scene, scenePath);
@@ -537,6 +713,8 @@ namespace Arixu.EditorTools
             spawnerSo.FindProperty("fallingHazardPrefab").objectReferenceValue = prefabs.Hazard;
             spawnerSo.FindProperty("flyingEnemyPrefab").objectReferenceValue = prefabs.Helicopter;
             spawnerSo.FindProperty("heartPickupPrefab").objectReferenceValue = prefabs.HeartPickup;
+            spawnerSo.FindProperty("bossPrefab").objectReferenceValue = prefabs.Boss;
+            spawnerSo.FindProperty("bossProjectilePrefab").objectReferenceValue = prefabs.BossProjectile;
             spawnerSo.FindProperty("backgroundRenderer").objectReferenceValue = bgSr;
             spawnerSo.FindProperty("groundRenderer").objectReferenceValue = groundSr;
             spawnerSo.FindProperty("musicSource").objectReferenceValue = musicSource;
@@ -586,20 +764,36 @@ namespace Arixu.EditorTools
             Text levelTxt = CreateText(topBar, "LevelText", "NIVEL 1 · Directo Tranquilo", 30, FontStyle.Bold, Color.white, new Vector2(-30f, 22f), new Vector2(640f, 44f));
             Slider progressSlider = CreateProgressSlider(topBar, "LevelProgressSlider", new Vector2(-30f, -24f), new Vector2(480f, 22f));
 
-            // Puntos y Récord (derecha, dejando hueco para botón táctil de pausa)
-            Text scoreTxt = CreateText(topBar, "ScoreText", "PUNTOS: 0", 34, FontStyle.Bold, new Color(1f, 0.88f, 0.25f), Vector2.zero, new Vector2(340f, 46f));
+            // Puntos, Billetes ($) y Récord (derecha, dejando hueco para botón táctil de pausa)
+            Text scoreTxt = CreateText(topBar, "ScoreText", "PUNTOS: 0", 30, FontStyle.Bold, new Color(1f, 0.88f, 0.25f), Vector2.zero, new Vector2(360f, 36f));
             scoreTxt.alignment = TextAnchor.MiddleRight;
             scoreTxt.rectTransform.anchorMin = new Vector2(1f, 0.5f);
             scoreTxt.rectTransform.anchorMax = new Vector2(1f, 0.5f);
             scoreTxt.rectTransform.pivot = new Vector2(1f, 0.5f);
-            scoreTxt.rectTransform.anchoredPosition = new Vector2(-128f, 22f);
+            scoreTxt.rectTransform.anchoredPosition = new Vector2(-124f, 34f);
 
-            Text highScoreTxt = CreateText(topBar, "HighScoreText", "RÉCORD: 0", 24, FontStyle.Bold, new Color(0.82f, 0.88f, 1f), Vector2.zero, new Vector2(340f, 36f));
+            Text billsTxt = CreateText(topBar, "BillsText", "$ 0 (BANCO: $0)", 22, FontStyle.Bold, new Color(0.22f, 0.96f, 0.62f), Vector2.zero, new Vector2(360f, 30f));
+            billsTxt.alignment = TextAnchor.MiddleRight;
+            billsTxt.rectTransform.anchorMin = new Vector2(1f, 0.5f);
+            billsTxt.rectTransform.anchorMax = new Vector2(1f, 0.5f);
+            billsTxt.rectTransform.pivot = new Vector2(1f, 0.5f);
+            billsTxt.rectTransform.anchoredPosition = new Vector2(-124f, 0f);
+
+            Text highScoreTxt = CreateText(topBar, "HighScoreText", "RÉCORD: 0", 21, FontStyle.Bold, new Color(0.82f, 0.88f, 1f), Vector2.zero, new Vector2(360f, 30f));
             highScoreTxt.alignment = TextAnchor.MiddleRight;
             highScoreTxt.rectTransform.anchorMin = new Vector2(1f, 0.5f);
             highScoreTxt.rectTransform.anchorMax = new Vector2(1f, 0.5f);
             highScoreTxt.rectTransform.pivot = new Vector2(1f, 0.5f);
-            highScoreTxt.rectTransform.anchoredPosition = new Vector2(-128f, -24f);
+            highScoreTxt.rectTransform.anchoredPosition = new Vector2(-124f, -34f);
+
+            // Barra de vida del Jefe (oculta hasta que aparece un jefe)
+            RectTransform bossBarRoot = CreateAnchoredPanel(safeRoot, "BossHealthBarRoot",
+                new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
+                new Vector2(0f, -132f), new Vector2(760f, 74f), new Color(0.18f, 0.04f, 0.14f, 0.88f));
+            Text bossNameTxt = CreateText(bossBarRoot, "BossNameText", "JEFE: EL AERO-BUS TROLL", 24, FontStyle.Bold, new Color(1f, 0.42f, 0.58f), new Vector2(0f, 16f), new Vector2(720f, 32f));
+            Slider bossHpSlider = CreateProgressSlider(bossBarRoot, "BossHealthSlider", new Vector2(0f, -16f), new Vector2(700f, 22f));
+            bossHpSlider.fillRect.GetComponent<Image>().color = new Color(0.95f, 0.18f, 0.36f);
+            bossBarRoot.gameObject.SetActive(false);
 
             // Botón de Pausa táctil (esquina superior derecha)
             Button pauseHudBtn = CreateButton(topBar, "PauseHudButton", "||", Vector2.zero, new Vector2(78f, 78f), new Color(0.2f, 0.24f, 0.38f, 0.92f));
@@ -609,10 +803,13 @@ namespace Arixu.EditorTools
             pauseBtnRt.pivot = new Vector2(1f, 0.5f);
             pauseBtnRt.anchoredPosition = new Vector2(-24f, 0f);
 
-            // Indicador de ataque BAN (parte inferior central)
+            // Indicador de arma activa y cooldown (parte inferior central)
             RectTransform banBox = CreateAnchoredPanel(safeRoot, "BanCooldownBox",
                 new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f),
-                new Vector2(0f, 20f), new Vector2(320f, 58f), new Color(0.06f, 0.07f, 0.15f, 0.78f));
+                new Vector2(0f, 20f), new Vector2(420f, 70f), new Color(0.06f, 0.07f, 0.15f, 0.82f));
+
+            Image activeWeaponImg = CreateUiImage(banBox, "ActiveWeaponIcon", art.weaponPadel, new Vector2(-172f, 4f), new Vector2(54f, 54f));
+            activeWeaponImg.preserveAspect = true;
 
             GameObject banFillObj = new GameObject("BanFill");
             banFillObj.transform.SetParent(banBox, false);
@@ -624,11 +821,11 @@ namespace Arixu.EditorTools
             banFillImg.color = new Color(0.93f, 0.27f, 0.48f);
             RectTransform banFillRt = banFillImg.rectTransform;
             banFillRt.anchorMin = new Vector2(0f, 0f);
-            banFillRt.anchorMax = new Vector2(1f, 0.28f);
-            banFillRt.offsetMin = new Vector2(8f, 6f);
-            banFillRt.offsetMax = new Vector2(-8f, 0f);
+            banFillRt.anchorMax = new Vector2(1f, 0.26f);
+            banFillRt.offsetMin = new Vector2(74f, 6f);
+            banFillRt.offsetMax = new Vector2(-10f, 0f);
 
-            Text banStatusTxt = CreateText(banBox, "BanStatusText", "BAN LISTO [J / TÁCTIL]", 20, FontStyle.Bold, Color.white, new Vector2(0f, 7f), new Vector2(300f, 32f));
+            Text banStatusTxt = CreateText(banBox, "BanStatusText", "PALA DE PÁDEL LISTA [J / Q-E]", 19, FontStyle.Bold, Color.white, new Vector2(32f, 9f), new Vector2(330f, 34f));
 
             // Controles táctiles Android (visibles también en Editor para pruebas rápidas)
             TouchControlsUI touchControls = BuildTouchControls(safeRoot, art);
@@ -639,13 +836,16 @@ namespace Arixu.EditorTools
             Button nextLvlBtn = CreateButton(lvlPanel, "NextLevelButton", "SIGUIENTE NIVEL", new Vector2(0f, -65f), new Vector2(360f, 80f), new Color(0.58f, 0.22f, 0.92f));
             lvlPanel.gameObject.SetActive(false);
 
-            // Panel Pausa
-            RectTransform pausePanel = CreatePanel(safeRoot, "PausePanel", new Vector2(560f, 460f), new Color(0.06f, 0.07f, 0.14f, 0.94f));
-            CreateText(pausePanel, "PauseTitle", "PAUSA", 54, FontStyle.Bold, Color.white, new Vector2(0f, 150f), new Vector2(460f, 70f));
-            Button resumeBtn = CreateButton(pausePanel, "ResumeButton", "REANUDAR", new Vector2(0f, 45f), new Vector2(320f, 70f), new Color(0.2f, 0.72f, 0.48f));
-            Button pauseRetryBtn = CreateButton(pausePanel, "PauseRetryButton", "REINTENTAR", new Vector2(0f, -45f), new Vector2(320f, 70f), new Color(0.58f, 0.22f, 0.92f));
-            Button pauseMenuBtn = CreateButton(pausePanel, "PauseMenuButton", "MENÚ PRINCIPAL", new Vector2(0f, -135f), new Vector2(320f, 70f), new Color(0.3f, 0.35f, 0.48f));
+            // Panel Pausa + Menú de Ajustes
+            RectTransform pausePanel = CreatePanel(safeRoot, "PausePanel", new Vector2(560f, 540f), new Color(0.06f, 0.07f, 0.14f, 0.94f));
+            CreateText(pausePanel, "PauseTitle", "PAUSA", 54, FontStyle.Bold, Color.white, new Vector2(0f, 195f), new Vector2(460f, 70f));
+            Button resumeBtn = CreateButton(pausePanel, "ResumeButton", "REANUDAR", new Vector2(0f, 95f), new Vector2(340f, 68f), new Color(0.2f, 0.72f, 0.48f));
+            Button pauseSettingsBtn = CreateButton(pausePanel, "PauseSettingsButton", "AJUSTES", new Vector2(0f, 10f), new Vector2(340f, 68f), new Color(0.18f, 0.56f, 0.78f));
+            Button pauseRetryBtn = CreateButton(pausePanel, "PauseRetryButton", "REINTENTAR", new Vector2(0f, -75f), new Vector2(340f, 68f), new Color(0.58f, 0.22f, 0.92f));
+            Button pauseMenuBtn = CreateButton(pausePanel, "PauseMenuButton", "MENÚ PRINCIPAL", new Vector2(0f, -160f), new Vector2(340f, 68f), new Color(0.3f, 0.35f, 0.48f));
             pausePanel.gameObject.SetActive(false);
+
+            SettingsMenuController settingsMenu = BuildSettingsOverlay(safeRoot);
 
             // Panel Game Over (Fallback)
             RectTransform goPanel = CreatePanel(safeRoot, "GameOverFallbackPanel", new Vector2(680f, 430f), new Color(0.12f, 0.04f, 0.08f, 0.94f));
@@ -668,8 +868,13 @@ namespace Arixu.EditorTools
             hudSo.FindProperty("heartEmptySprite").objectReferenceValue = art.uiHeartEmpty;
             hudSo.FindProperty("scoreText").objectReferenceValue = scoreTxt;
             hudSo.FindProperty("highScoreText").objectReferenceValue = highScoreTxt;
+            hudSo.FindProperty("billsText").objectReferenceValue = billsTxt;
             hudSo.FindProperty("levelText").objectReferenceValue = levelTxt;
             hudSo.FindProperty("banStatusText").objectReferenceValue = banStatusTxt;
+            hudSo.FindProperty("activeWeaponIcon").objectReferenceValue = activeWeaponImg;
+            hudSo.FindProperty("bossBarRoot").objectReferenceValue = bossBarRoot.gameObject;
+            hudSo.FindProperty("bossNameText").objectReferenceValue = bossNameTxt;
+            hudSo.FindProperty("bossHealthSlider").objectReferenceValue = bossHpSlider;
             hudSo.FindProperty("levelProgressSlider").objectReferenceValue = progressSlider;
             hudSo.FindProperty("banCooldownFill").objectReferenceValue = banFillImg;
             hudSo.FindProperty("pauseHudButton").objectReferenceValue = pauseHudBtn;
@@ -679,8 +884,10 @@ namespace Arixu.EditorTools
             hudSo.FindProperty("nextLevelButton").objectReferenceValue = nextLvlBtn;
             hudSo.FindProperty("pausePanel").objectReferenceValue = pausePanel.gameObject;
             hudSo.FindProperty("resumeButton").objectReferenceValue = resumeBtn;
+            hudSo.FindProperty("pauseSettingsButton").objectReferenceValue = pauseSettingsBtn;
             hudSo.FindProperty("pauseRetryButton").objectReferenceValue = pauseRetryBtn;
             hudSo.FindProperty("pauseMenuButton").objectReferenceValue = pauseMenuBtn;
+            hudSo.FindProperty("settingsMenu").objectReferenceValue = settingsMenu;
             hudSo.FindProperty("gameOverPanel").objectReferenceValue = goPanel.gameObject;
             hudSo.FindProperty("gameOverSummaryText").objectReferenceValue = goSummaryTxt;
             hudSo.FindProperty("gameOverRetryButton").objectReferenceValue = goRetryBtn;
@@ -707,11 +914,14 @@ namespace Arixu.EditorTools
             TouchHoldButton rightBtn = CreateTouchActionButton(rootRt, "Btn_Touch_Right", art.uiBtnRight,
                 new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(290f, 110f), new Vector2(146f, 146f), TouchControlAction.MoveRight);
 
-            // Saltar y BAN (abajo-derecha)
+            // Saltar, Atacar y Cambiar Arma (abajo-derecha)
             TouchHoldButton banBtn = CreateTouchActionButton(rootRt, "Btn_Touch_Ban", art.uiBtnBan,
                 new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(-290f, 115f), new Vector2(154f, 154f), TouchControlAction.SpecialAttackBan);
             TouchHoldButton jumpBtn = CreateTouchActionButton(rootRt, "Btn_Touch_Jump", art.uiBtnJump,
                 new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(-115f, 125f), new Vector2(162f, 162f), TouchControlAction.Jump);
+            TouchHoldButton cycleWeaponBtn = CreateTouchActionButton(rootRt, "Btn_Touch_Weapon", art.weaponDumbbell,
+                new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(-290f, 260f), new Vector2(106f, 106f), TouchControlAction.CycleWeapon);
+            CreateText(cycleWeaponBtn.transform, "WeaponHint", "ARMA", 18, FontStyle.Bold, Color.white, new Vector2(0f, -44f), new Vector2(110f, 26f));
 
             // Overlay radial de cooldown sobre el botón táctil BAN
             GameObject cooldownObj = new GameObject("BanCooldownOverlay");
@@ -737,10 +947,75 @@ namespace Arixu.EditorTools
             so.FindProperty("rightButton").objectReferenceValue = rightBtn;
             so.FindProperty("jumpButton").objectReferenceValue = jumpBtn;
             so.FindProperty("banButton").objectReferenceValue = banBtn;
+            so.FindProperty("cycleWeaponButton").objectReferenceValue = cycleWeaponBtn;
             so.FindProperty("banCooldownOverlay").objectReferenceValue = cooldownImg;
             so.ApplyModifiedPropertiesWithoutUndo();
 
             return touchUi;
+        }
+
+        private static SettingsMenuController BuildSettingsOverlay(Transform parent)
+        {
+            RectTransform panel = CreatePanel(parent, "SettingsMenuPanel", new Vector2(960f, 760f), new Color(0.06f, 0.07f, 0.16f, 0.96f));
+            CreateText(panel, "SettingsTitle", "AJUSTES Y CONTROLES", 48, FontStyle.Bold, Color.white, new Vector2(0f, 320f), new Vector2(860f, 64f));
+
+            Text volLabel = CreateText(panel, "VolumeValueText", "VOLUMEN: 85%", 28, FontStyle.Bold, new Color(1f, 0.88f, 0.3f), new Vector2(0f, 240f), new Vector2(680f, 40f));
+            Slider volSlider = CreateInteractiveSlider(panel, "VolumeSlider", new Vector2(0f, 190f), new Vector2(620f, 34f));
+
+            Button muteBtn = CreateButton(panel, "MuteToggleButton", "MUTEAR SONIDO", new Vector2(0f, 118f), new Vector2(360f, 60f), new Color(0.22f, 0.65f, 0.45f));
+            Text muteLabel = muteBtn.GetComponentInChildren<Text>();
+            Image muteBg = muteBtn.GetComponent<Image>();
+
+            RectTransform controlsBox = CreatePanel(panel, "ControlsBox", new Vector2(860f, 310f), new Color(0.11f, 0.13f, 0.25f, 0.92f));
+            controlsBox.anchoredPosition = new Vector2(0f, -88f);
+            Text controlsTxt = CreateText(controlsBox, "ControlsExplanationText", SettingsMenuController.DefaultControlsExplanation,
+                22, FontStyle.Normal, new Color(0.92f, 0.95f, 1f), Vector2.zero, new Vector2(810f, 285f));
+            controlsTxt.alignment = TextAnchor.MiddleLeft;
+
+            Button closeBtn = CreateButton(panel, "CloseSettingsButton", "VOLVER", new Vector2(0f, -310f), new Vector2(300f, 66f), new Color(0.58f, 0.22f, 0.92f));
+
+            SettingsMenuController ctrl = panel.gameObject.AddComponent<SettingsMenuController>();
+            SerializedObject so = new SerializedObject(ctrl);
+            so.FindProperty("panelRoot").objectReferenceValue = panel.gameObject;
+            so.FindProperty("volumeSlider").objectReferenceValue = volSlider;
+            so.FindProperty("volumeValueText").objectReferenceValue = volLabel;
+            so.FindProperty("muteToggleButton").objectReferenceValue = muteBtn;
+            so.FindProperty("muteButtonLabel").objectReferenceValue = muteLabel;
+            so.FindProperty("muteButtonBackground").objectReferenceValue = muteBg;
+            so.FindProperty("controlsExplanationText").objectReferenceValue = controlsTxt;
+            so.FindProperty("closeButton").objectReferenceValue = closeBtn;
+            so.ApplyModifiedPropertiesWithoutUndo();
+
+            panel.gameObject.SetActive(false);
+            return ctrl;
+        }
+
+        private static Slider CreateInteractiveSlider(Transform parent, string name, Vector2 pos, Vector2 size)
+        {
+            Slider slider = CreateProgressSlider(parent, name, pos, size);
+            slider.interactable = true;
+            slider.transition = Selectable.Transition.ColorTint;
+
+            GameObject handleArea = new GameObject("HandleSlideArea");
+            handleArea.transform.SetParent(slider.transform, false);
+            RectTransform areaRt = handleArea.AddComponent<RectTransform>();
+            areaRt.anchorMin = Vector2.zero;
+            areaRt.anchorMax = Vector2.one;
+            areaRt.offsetMin = new Vector2(12f, 0f);
+            areaRt.offsetMax = new Vector2(-12f, 0f);
+
+            GameObject handle = new GameObject("Handle");
+            handle.transform.SetParent(handleArea.transform, false);
+            Image handleImg = handle.AddComponent<Image>();
+            handleImg.sprite = AssetDatabase.GetBuiltinExtraResource<Sprite>("UI/Skin/Knob.psd");
+            handleImg.color = Color.white;
+            RectTransform handleRt = handleImg.rectTransform;
+            handleRt.sizeDelta = new Vector2(36f, 36f);
+
+            slider.handleRect = handleRt;
+            slider.targetGraphic = handleImg;
+            slider.value = 0.85f;
+            return slider;
         }
 
         private static TouchHoldButton CreateTouchActionButton(

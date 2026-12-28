@@ -29,6 +29,8 @@ namespace Arixu.Core
         public int CurrentLives { get; private set; }
         public int CurrentScore { get; private set; }
         public int HighScore { get; private set; }
+        public int CurrentRunBills { get; private set; }
+        public int TotalBankBills { get; private set; }
         public bool IsNewRecordThisRun { get; private set; }
         public int CurrentLevelIndex { get; private set; }
         public int DisplayLevelNumber => CurrentLevelIndex + 1;
@@ -37,6 +39,7 @@ namespace Arixu.Core
         public bool IsPaused { get; private set; }
         public bool IsGameOver { get; private set; }
         public bool IsLevelCleared { get; private set; }
+        public bool IsBossFightActive { get; private set; }
 
         /// <summary>
         /// Multiplicador de dificultad adicional cuando el jugador supera todos los LevelConfig configurados.
@@ -65,8 +68,13 @@ namespace Arixu.Core
         public event Action<int, int> OnLivesChanged;             // (currentLives, maxLives)
         public event Action<int> OnScoreChanged;                  // (currentScore)
         public event Action<int> OnHighScoreChanged;              // (highScore)
+        public event Action<int, int> OnBillsChanged;             // (currentRunBills, totalBankBills)
         public event Action<int, LevelConfig> OnLevelChanged;     // (displayLevelNumber, config)
         public event Action<int, LevelConfig> OnLevelCompleted;   // (displayLevelNumber, config)
+        public event Action<BossConfig> OnBossEncounterStarted;   // (bossConfig)
+        public event Action<BossConfig, int, int> OnBossHealthChanged; // (boss, hp, maxHp)
+        public event Action<BossConfig> OnBossDefeated;           // (bossConfig)
+        public event Action<WeaponConfig> OnActiveWeaponChanged;  // (weapon)
         public event Action<bool> OnPauseChanged;                 // (isPaused)
         public event Action OnGameOver;
         public event Action<float> OnAttackCooldownChanged;       // (normalizedRemaining 0..1)
@@ -119,9 +127,9 @@ namespace Arixu.Core
             LevelElapsedTime += Time.deltaTime;
 
             LevelConfig cfg = CurrentLevelConfig;
-            if (cfg != null && cfg.useTimeGoal && LevelElapsedTime >= cfg.durationSeconds)
+            if (cfg != null && cfg.useTimeGoal && !IsBossFightActive && LevelElapsedTime >= cfg.durationSeconds)
             {
-                CompleteCurrentLevel();
+                HandleLevelGoalReached();
             }
         }
 
@@ -143,6 +151,7 @@ namespace Arixu.Core
         private void LoadPersistentProgress()
         {
             HighScore = PlayerPrefs.GetInt(GameTagsAndLayers.PrefHighScore, 0);
+            TotalBankBills = PlayerPrefs.GetInt(GameTagsAndLayers.PrefTotalBills, 0);
         }
 
         private void SaveHighScoreIfNeeded()
@@ -169,6 +178,7 @@ namespace Arixu.Core
             Time.timeScale = 1f;
             CurrentLives = maxLives;
             CurrentScore = 0;
+            CurrentRunBills = 0;
             IsNewRecordThisRun = false;
             CurrentLevelIndex = 0;
             currentLevelStartScore = 0;
@@ -176,6 +186,7 @@ namespace Arixu.Core
             IsPaused = false;
             IsGameOver = false;
             IsLevelCleared = false;
+            IsBossFightActive = false;
             IsGameActive = true;
 
             BroadcastFullState();
@@ -186,6 +197,7 @@ namespace Arixu.Core
             OnLivesChanged?.Invoke(CurrentLives, maxLives);
             OnScoreChanged?.Invoke(CurrentScore);
             OnHighScoreChanged?.Invoke(HighScore);
+            OnBillsChanged?.Invoke(CurrentRunBills, TotalBankBills);
             OnLevelChanged?.Invoke(DisplayLevelNumber, CurrentLevelConfig);
             OnPauseChanged?.Invoke(IsPaused);
         }
@@ -218,14 +230,81 @@ namespace Arixu.Core
             SaveHighScoreIfNeeded();
 
             LevelConfig cfg = CurrentLevelConfig;
-            if (cfg != null && !cfg.useTimeGoal)
+            if (cfg != null && !cfg.useTimeGoal && !IsBossFightActive)
             {
                 int goalScore = GetCurrentLevelTargetScore();
                 if (CurrentScore >= goalScore)
                 {
-                    CompleteCurrentLevel();
+                    HandleLevelGoalReached();
                 }
             }
+        }
+
+        public void AddBills(int amount)
+        {
+            if (!IsGameActive || IsGameOver || amount <= 0) return;
+
+            CurrentRunBills += amount;
+            TotalBankBills += amount;
+            PlayerPrefs.SetInt(GameTagsAndLayers.PrefTotalBills, TotalBankBills);
+            PlayerPrefs.Save();
+            OnBillsChanged?.Invoke(CurrentRunBills, TotalBankBills);
+        }
+
+        private void HandleLevelGoalReached()
+        {
+            LevelConfig cfg = CurrentLevelConfig;
+            if (cfg != null && cfg.spawnBossAtLevelGoal && cfg.levelBoss != null && !IsBossFightActive)
+            {
+                StartBossEncounter(cfg.levelBoss);
+            }
+            else
+            {
+                CompleteCurrentLevel();
+            }
+        }
+
+        public void StartBossEncounter(BossConfig bossConfig)
+        {
+            if (bossConfig == null || IsBossFightActive || IsGameOver || IsLevelCleared) return;
+
+            IsBossFightActive = true;
+            OnBossEncounterStarted?.Invoke(bossConfig);
+        }
+
+        public void TriggerBossNowForDebug()
+        {
+            if (IsBossFightActive || IsGameOver || IsLevelCleared) return;
+            LevelConfig cfg = CurrentLevelConfig;
+            if (cfg != null && cfg.levelBoss != null)
+            {
+                StartBossEncounter(cfg.levelBoss);
+            }
+        }
+
+        public void NotifyBossHealthChanged(BossConfig boss, int currentHp, int maxHp)
+        {
+            OnBossHealthChanged?.Invoke(boss, currentHp, maxHp);
+        }
+
+        public void HandleBossDefeated(BossConfig boss, int bonusScore, int bonusBills)
+        {
+            IsBossFightActive = false;
+            if (bonusBills > 0) AddBills(bonusBills);
+            if (bonusScore > 0)
+            {
+                CurrentScore += bonusScore;
+                OnScoreChanged?.Invoke(CurrentScore);
+                SaveHighScoreIfNeeded();
+            }
+
+            OnBossDefeated?.Invoke(boss);
+            CompleteCurrentLevel();
+        }
+
+        public void NotifyActiveWeaponChanged(WeaponConfig weapon)
+        {
+            OnActiveWeaponChanged?.Invoke(weapon);
         }
 
         /// <summary>
@@ -337,6 +416,7 @@ namespace Arixu.Core
             CurrentLevelIndex++;
             currentLevelStartScore = CurrentScore;
             LevelElapsedTime = 0f;
+            IsBossFightActive = false;
             IsLevelCleared = false;
             IsPaused = false;
             Time.timeScale = 1f;

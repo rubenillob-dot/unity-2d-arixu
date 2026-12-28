@@ -57,9 +57,15 @@ namespace Arixu.Data
         [Min(0f)] public float flyingEnemyWeight = 12f;
         [Min(0f)] public float heartPickupWeight = 8f;
 
-        [Header("Puntuación")]
+        [Header("Puntuación y Billetes ($)")]
         [Min(1)] public int coinPoints = 10;
+        [Min(1)] public int billValue = 5;
         [Min(1)] public int hazardDestroyPoints = 15;
         [Min(1)] public int flyingEnemyKillPoints = 30;
+
+        [Header("Jefe del Nivel (Parodia Battle Royale)")]
+        [Tooltip("Si se asigna un BossConfig, aparecerá al alcanzar la meta del nivel.")]
+        public BossConfig levelBoss;
+        public bool spawnBossAtLevelGoal = true;
     }
 }

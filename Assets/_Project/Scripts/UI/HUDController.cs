@@ -21,8 +21,15 @@ namespace Arixu.UI
         [Header("Textos Principales")]
         [SerializeField] private Text scoreText;
         [SerializeField] private Text highScoreText;
+        [SerializeField] private Text billsText;
         [SerializeField] private Text levelText;
         [SerializeField] private Text banStatusText;
+        [SerializeField] private Image activeWeaponIcon;
+
+        [Header("Barra de Jefe")]
+        [SerializeField] private GameObject bossBarRoot;
+        [SerializeField] private Text bossNameText;
+        [SerializeField] private Slider bossHealthSlider;
 
         [Header("Barras de Progreso y Botones HUD")]
         [SerializeField] private Slider levelProgressSlider;
@@ -35,11 +42,13 @@ namespace Arixu.UI
         [SerializeField] private Text levelCompleteTitleText;
         [SerializeField] private Button nextLevelButton;
 
-        [Header("Panel: Pausa")]
+        [Header("Panel: Pausa y Ajustes")]
         [SerializeField] private GameObject pausePanel;
         [SerializeField] private Button resumeButton;
+        [SerializeField] private Button pauseSettingsButton;
         [SerializeField] private Button pauseRetryButton;
         [SerializeField] private Button pauseMenuButton;
+        [SerializeField] private SettingsMenuController settingsMenu;
 
         [Header("Panel: Game Over (Fallback en escena)")]
         [SerializeField] private GameObject gameOverPanel;
@@ -48,6 +57,7 @@ namespace Arixu.UI
         [SerializeField] private Button gameOverMenuButton;
 
         private bool subscribed;
+        private string currentWeaponName = "ARMA";
 
         private void Awake()
         {
@@ -99,6 +109,12 @@ namespace Arixu.UI
                 resumeButton.onClick.AddListener(OnResumeClicked);
             }
 
+            if (pauseSettingsButton != null)
+            {
+                pauseSettingsButton.onClick.RemoveAllListeners();
+                pauseSettingsButton.onClick.AddListener(OnPauseSettingsClicked);
+            }
+
             if (pauseRetryButton != null)
             {
                 pauseRetryButton.onClick.RemoveAllListeners();
@@ -132,8 +148,13 @@ namespace Arixu.UI
             gm.OnLivesChanged += UpdateLivesUI;
             gm.OnScoreChanged += UpdateScoreUI;
             gm.OnHighScoreChanged += UpdateHighScoreUI;
+            gm.OnBillsChanged += UpdateBillsUI;
             gm.OnLevelChanged += UpdateLevelUI;
             gm.OnLevelCompleted += ShowLevelCompletePanel;
+            gm.OnBossEncounterStarted += ShowBossBar;
+            gm.OnBossHealthChanged += UpdateBossBar;
+            gm.OnBossDefeated += HideBossBar;
+            gm.OnActiveWeaponChanged += UpdateActiveWeaponUI;
             gm.OnPauseChanged += UpdatePausePanel;
             gm.OnGameOver += ShowGameOverFallbackPanel;
             gm.OnAttackCooldownChanged += UpdateBanCooldownUI;
@@ -148,8 +169,13 @@ namespace Arixu.UI
             gm.OnLivesChanged -= UpdateLivesUI;
             gm.OnScoreChanged -= UpdateScoreUI;
             gm.OnHighScoreChanged -= UpdateHighScoreUI;
+            gm.OnBillsChanged -= UpdateBillsUI;
             gm.OnLevelChanged -= UpdateLevelUI;
             gm.OnLevelCompleted -= ShowLevelCompletePanel;
+            gm.OnBossEncounterStarted -= ShowBossBar;
+            gm.OnBossHealthChanged -= UpdateBossBar;
+            gm.OnBossDefeated -= HideBossBar;
+            gm.OnActiveWeaponChanged -= UpdateActiveWeaponUI;
             gm.OnPauseChanged -= UpdatePausePanel;
             gm.OnGameOver -= ShowGameOverFallbackPanel;
             gm.OnAttackCooldownChanged -= UpdateBanCooldownUI;
@@ -163,8 +189,10 @@ namespace Arixu.UI
             UpdateLivesUI(gm.CurrentLives, gm.MaxLives);
             UpdateScoreUI(gm.CurrentScore);
             UpdateHighScoreUI(gm.HighScore);
+            UpdateBillsUI(gm.CurrentRunBills, gm.TotalBankBills);
             UpdateLevelUI(gm.DisplayLevelNumber, gm.CurrentLevelConfig);
             UpdateBanCooldownUI(0f);
+            if (bossBarRoot != null) bossBarRoot.SetActive(gm.IsBossFightActive);
         }
 
         private void HideAllOverlays()
@@ -172,6 +200,7 @@ namespace Arixu.UI
             if (levelCompletePanel != null) levelCompletePanel.SetActive(false);
             if (pausePanel != null) pausePanel.SetActive(false);
             if (gameOverPanel != null) gameOverPanel.SetActive(false);
+            if (settingsMenu != null) settingsMenu.Close();
         }
 
         private void UpdateLivesUI(int currentLives, int maxLives)
@@ -212,9 +241,63 @@ namespace Arixu.UI
             }
         }
 
+        private void UpdateBillsUI(int runBills, int totalBankBills)
+        {
+            if (billsText != null)
+            {
+                billsText.text = $"$ {runBills} (BANCO: ${totalBankBills})";
+            }
+        }
+
+        private void UpdateActiveWeaponUI(WeaponConfig weapon)
+        {
+            if (weapon == null) return;
+            currentWeaponName = weapon.displayName.ToUpperInvariant();
+            if (activeWeaponIcon != null && weapon.iconSprite != null)
+            {
+                activeWeaponIcon.sprite = weapon.iconSprite;
+                activeWeaponIcon.enabled = true;
+            }
+            UpdateBanCooldownUI(0f);
+        }
+
+        private void ShowBossBar(BossConfig boss)
+        {
+            if (bossBarRoot != null) bossBarRoot.SetActive(true);
+            if (bossNameText != null && boss != null)
+            {
+                bossNameText.text = $"JEFE: {boss.bossName}";
+            }
+            if (bossHealthSlider != null)
+            {
+                bossHealthSlider.minValue = 0f;
+                bossHealthSlider.maxValue = 1f;
+                bossHealthSlider.value = 1f;
+            }
+        }
+
+        private void UpdateBossBar(BossConfig boss, int currentHp, int maxHp)
+        {
+            if (bossBarRoot != null) bossBarRoot.SetActive(currentHp > 0);
+            if (bossNameText != null && boss != null)
+            {
+                bossNameText.text = $"JEFE: {boss.bossName} ({currentHp}/{maxHp})";
+            }
+            if (bossHealthSlider != null)
+            {
+                bossHealthSlider.value = maxHp > 0 ? (float)currentHp / maxHp : 0f;
+            }
+        }
+
+        private void HideBossBar(BossConfig boss)
+        {
+            if (bossBarRoot != null) bossBarRoot.SetActive(false);
+        }
+
         private void UpdateLevelUI(int displayLevel, LevelConfig config)
         {
             HideAllOverlays();
+            if (bossBarRoot != null) bossBarRoot.SetActive(false);
 
             if (levelText != null)
             {
@@ -239,7 +322,9 @@ namespace Arixu.UI
 
             if (banStatusText != null)
             {
-                banStatusText.text = readyProgress >= 0.99f ? "BAN LISTO [J / CLICK]" : "RECARGANDO BAN...";
+                banStatusText.text = readyProgress >= 0.99f
+                    ? $"{currentWeaponName} LISTA [J / Q-E]"
+                    : $"RECARGANDO {currentWeaponName}...";
             }
         }
 
@@ -260,6 +345,15 @@ namespace Arixu.UI
             {
                 pausePanel.SetActive(isPaused);
             }
+            if (!isPaused && settingsMenu != null)
+            {
+                settingsMenu.Close();
+            }
+        }
+
+        private void OnPauseSettingsClicked()
+        {
+            settingsMenu?.Open();
         }
 
         private void ShowGameOverFallbackPanel()

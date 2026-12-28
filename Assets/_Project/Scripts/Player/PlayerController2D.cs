@@ -1,7 +1,9 @@
 using System.Collections;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using Arixu.Core;
+using Arixu.Data;
 using Arixu.Gameplay;
 
 namespace Arixu.Player
@@ -32,10 +34,13 @@ namespace Arixu.Player
         [SerializeField] private Vector2 groundCheckSize = new Vector2(0.75f, 0.16f);
         [SerializeField] private LayerMask groundLayer;
 
-        [Header("Ataque Especial (Lanzar BAN)")]
+        [Header("Arsenal Modular (Pala de Pádel, Gimnasio y BAN)")]
         [SerializeField] private BanProjectile2D banProjectilePrefab;
         [SerializeField] private Transform attackOrigin;
-        [SerializeField] private float attackCooldown = 1.15f;
+        [SerializeField] private List<WeaponConfig> availableWeapons = new List<WeaponConfig>();
+        [Tooltip("Si está activo, todas las armas están desbloqueadas para probarlas al instante; desactívalo para exigir billetes ($).")]
+        [SerializeField] private bool unlockAllWeaponsForTesting = true;
+        [SerializeField] private float attackCooldown = 1.0f;
         [SerializeField, Range(0f, 0.6f)] private float horizontalAimInfluence = 0.28f;
 
         [Header("Daño e Invulnerabilidad")]
@@ -52,6 +57,11 @@ namespace Arixu.Player
 
         public bool IsInvulnerable => isHitInvulnerable || debugGodMode;
         public int FacingDirection { get; private set; } = 1;
+        public int CurrentWeaponIndex { get; private set; }
+        public WeaponConfig CurrentWeapon =>
+            (availableWeapons != null && availableWeapons.Count > 0)
+                ? availableWeapons[Mathf.Clamp(CurrentWeaponIndex, 0, availableWeapons.Count - 1)]
+                : null;
 
         private Rigidbody2D rb;
         private Camera mainCamera;
@@ -62,6 +72,7 @@ namespace Arixu.Player
         private float coyoteCounter;
         private float jumpBufferCounter;
         private float attackCooldownTimer;
+        private float activeAttackCooldownDuration = 1.0f;
         private Coroutine invulnerabilityRoutine;
         private Vector3 baseScale;
 
@@ -86,6 +97,15 @@ namespace Arixu.Player
             baseScale = transform.localScale;
         }
 
+        private void Start()
+        {
+            if (availableWeapons != null && availableWeapons.Count > 0)
+            {
+                int savedIdx = PlayerPrefs.GetInt(GameTagsAndLayers.PrefSelectedWeapon, 0);
+                SelectWeapon(Mathf.Clamp(savedIdx, 0, availableWeapons.Count - 1), savePref: false);
+            }
+        }
+
         private void Update()
         {
             if (GameManager.Instance != null && (!GameManager.Instance.IsGameActive || GameManager.Instance.IsPaused || GameManager.Instance.IsLevelCleared))
@@ -95,6 +115,7 @@ namespace Arixu.Player
 
             ReadInputs();
             UpdateTimers();
+            HandleWeaponSwitchInput();
             HandleJump();
             HandleSpecialAttack();
             UpdateFacing();
@@ -116,12 +137,15 @@ namespace Arixu.Player
 
         private void ReadInputs()
         {
-            float keyboardX = Input.GetAxisRaw("Horizontal");
+            // Controles PC exactos: Izquierda (A / Flecha Izq), Derecha (D / Flecha Der), Saltar (Espacio / Flecha Arriba)
+            float keyboardX = 0f;
+            if (Input.GetKey(KeyCode.A) || Input.GetKey(KeyCode.LeftArrow)) keyboardX -= 1f;
+            if (Input.GetKey(KeyCode.D) || Input.GetKey(KeyCode.RightArrow)) keyboardX += 1f;
+
             float touchX = MobileInputBridge.Instance != null ? MobileInputBridge.Instance.HorizontalAxis : 0f;
             moveInput = Mathf.Clamp(keyboardX + touchX, -1f, 1f);
 
-            bool jumpPressed = Input.GetButtonDown("Jump")
-                || Input.GetKeyDown(KeyCode.W)
+            bool jumpPressed = Input.GetKeyDown(KeyCode.Space)
                 || Input.GetKeyDown(KeyCode.UpArrow)
                 || (MobileInputBridge.Instance != null && MobileInputBridge.Instance.ConsumeJumpDown());
 
@@ -129,6 +153,74 @@ namespace Arixu.Player
             {
                 jumpBufferCounter = jumpBufferTime;
             }
+        }
+
+        private void HandleWeaponSwitchInput()
+        {
+            if (availableWeapons == null || availableWeapons.Count <= 1) return;
+
+            if (Input.GetKeyDown(KeyCode.E) || (MobileInputBridge.Instance != null && MobileInputBridge.Instance.ConsumeCycleWeaponDown()))
+            {
+                CycleWeapon(1);
+                return;
+            }
+
+            if (Input.GetKeyDown(KeyCode.Q))
+            {
+                CycleWeapon(-1);
+                return;
+            }
+
+            for (int i = 0; i < Mathf.Min(availableWeapons.Count, 5); i++)
+            {
+                if (Input.GetKeyDown(KeyCode.Alpha1 + i))
+                {
+                    SelectWeapon(i, savePref: true);
+                    return;
+                }
+            }
+        }
+
+        public void CycleWeapon(int step)
+        {
+            if (availableWeapons == null || availableWeapons.Count == 0) return;
+            int count = availableWeapons.Count;
+            for (int attempt = 1; attempt <= count; attempt++)
+            {
+                int candidate = (CurrentWeaponIndex + step * attempt + count * 4) % count;
+                if (IsWeaponUnlocked(availableWeapons[candidate]))
+                {
+                    SelectWeapon(candidate, savePref: true);
+                    return;
+                }
+            }
+        }
+
+        public bool SelectWeapon(int index, bool savePref = true)
+        {
+            if (availableWeapons == null || index < 0 || index >= availableWeapons.Count) return false;
+            WeaponConfig candidate = availableWeapons[index];
+            if (!IsWeaponUnlocked(candidate)) return false;
+
+            CurrentWeaponIndex = index;
+            if (savePref)
+            {
+                PlayerPrefs.SetInt(GameTagsAndLayers.PrefSelectedWeapon, CurrentWeaponIndex);
+                PlayerPrefs.Save();
+            }
+
+            GameManager.Instance?.NotifyActiveWeaponChanged(candidate);
+            return true;
+        }
+
+        public bool IsWeaponUnlocked(WeaponConfig weapon)
+        {
+            if (weapon == null) return false;
+            if (unlockAllWeaponsForTesting || weapon.unlockCostBills <= 0) return true;
+            int bank = GameManager.Instance != null
+                ? GameManager.Instance.TotalBankBills
+                : PlayerPrefs.GetInt(GameTagsAndLayers.PrefTotalBills, 0);
+            return bank >= weapon.unlockCostBills;
         }
 
         private void UpdateTimers()
@@ -152,7 +244,8 @@ namespace Arixu.Player
                 attackCooldownTimer = Mathf.Max(0f, attackCooldownTimer - Time.deltaTime);
                 if (GameManager.Instance != null)
                 {
-                    GameManager.Instance.NotifyAttackCooldown(attackCooldown > 0f ? attackCooldownTimer / attackCooldown : 0f);
+                    float denom = Mathf.Max(0.05f, activeAttackCooldownDuration);
+                    GameManager.Instance.NotifyAttackCooldown(attackCooldownTimer / denom);
                 }
             }
         }
@@ -191,9 +284,8 @@ namespace Arixu.Player
                 PlaySfx(jumpSfx);
             }
 
-            // Altura variable al soltar salto antes de tiempo (teclado o táctil)
-            bool jumpReleased = Input.GetButtonUp("Jump")
-                || Input.GetKeyUp(KeyCode.W)
+            // Altura variable al soltar salto antes de tiempo (teclado Espacio/Flecha Arriba o táctil)
+            bool jumpReleased = Input.GetKeyUp(KeyCode.Space)
                 || Input.GetKeyUp(KeyCode.UpArrow)
                 || (MobileInputBridge.Instance != null && MobileInputBridge.Instance.ConsumeJumpUp());
 
@@ -227,23 +319,41 @@ namespace Arixu.Player
         {
             if (attackCooldownTimer > 0f || banProjectilePrefab == null) return;
 
+            WeaponConfig weapon = CurrentWeapon;
             Vector3 spawnPos = attackOrigin != null
                 ? attackOrigin.position
                 : transform.position + Vector3.up * 0.85f;
 
-            BanProjectile2D projectile = Instantiate(banProjectilePrefab, spawnPos, Quaternion.identity);
-            Vector2 aimDir = new Vector2(moveInput * horizontalAimInfluence, 1f).normalized;
-            projectile.Launch(aimDir);
+            Vector2 baseAimDir = new Vector2(moveInput * horizontalAimInfluence, 1f).normalized;
+            int count = weapon != null ? Mathf.Max(1, weapon.projectileCount) : 1;
+            float spread = weapon != null ? weapon.spreadAngle : 14f;
 
-            attackCooldownTimer = attackCooldown;
+            for (int i = 0; i < count; i++)
+            {
+                float angleOffset = count > 1 ? (i - (count - 1) * 0.5f) * spread : 0f;
+                Vector2 dir = Quaternion.Euler(0f, 0f, angleOffset) * baseAimDir;
+                BanProjectile2D projectile = Instantiate(banProjectilePrefab, spawnPos, Quaternion.identity);
+                if (weapon != null)
+                {
+                    projectile.Configure(weapon, dir);
+                }
+                else
+                {
+                    projectile.Launch(dir);
+                }
+            }
+
+            activeAttackCooldownDuration = weapon != null ? weapon.cooldown : attackCooldown;
+            attackCooldownTimer = activeAttackCooldownDuration;
             if (GameManager.Instance != null)
             {
                 GameManager.Instance.NotifyAttackCooldown(1f);
             }
 
             transform.localScale = new Vector3(baseScale.x * 1.14f, baseScale.y * 0.9f, baseScale.z);
-            SimpleParticleBurst.Spawn(spawnPos, new Color(0.95f, 0.25f, 0.45f), 6, 3.2f, 0.25f);
-            PlaySfx(attackSfx);
+            Color fxCol = weapon != null ? weapon.burstColor : new Color(0.95f, 0.25f, 0.45f);
+            SimpleParticleBurst.Spawn(spawnPos, fxCol, 6, 3.2f, 0.25f);
+            PlaySfx(weapon != null && weapon.throwSfx != null ? weapon.throwSfx : attackSfx);
         }
 
         private void UpdateFacing()

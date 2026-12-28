@@ -15,6 +15,7 @@ namespace Arixu.Core
         public const string TagGround = "Ground";
         public const string TagWall = "Wall";
         public const string TagHealthPickup = "HealthPickup";
+        public const string TagBoss = "Boss";
 
         // Layers (coinciden con ProjectSettings/TagManager.asset)
         public const string LayerGround = "Ground";
@@ -40,5 +41,9 @@ namespace Arixu.Core
         // Claves de PlayerPrefs
         public const string PrefHighScore = "Arixu_HighScore";
         public const string PrefBestLevel = "Arixu_BestLevel";
+        public const string PrefTotalBills = "Arixu_TotalBills";
+        public const string PrefMasterVolume = "Arixu_MasterVolume";
+        public const string PrefIsMuted = "Arixu_IsMuted";
+        public const string PrefSelectedWeapon = "Arixu_SelectedWeapon";
     }
 }

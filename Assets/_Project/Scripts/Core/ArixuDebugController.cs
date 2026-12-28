@@ -1,4 +1,5 @@
 using UnityEngine;
+using Arixu.Gameplay;
 using Arixu.Player;
 
 namespace Arixu.Core
@@ -31,6 +32,8 @@ namespace Arixu.Core
             if (Input.GetKeyDown(KeyCode.F5)) GameManager.Instance?.HealPlayer(1);
             if (Input.GetKeyDown(KeyCode.F6)) ForceGameOver();
             if (Input.GetKeyDown(KeyCode.F7)) ToggleGodMode();
+            if (Input.GetKeyDown(KeyCode.F8)) GameManager.Instance?.TriggerBossNowForDebug();
+            if (Input.GetKeyDown(KeyCode.F9)) BossController2D.ActiveBoss?.TakeDamage(5);
         }
 
         private void OnGUI()
@@ -49,9 +52,12 @@ namespace Arixu.Core
 
             if (panelExpanded)
             {
-                GUILayout.BeginArea(new Rect(14f, 148f, 210f, 270f), "QA Rápido (Debug)", GUI.skin.window);
+                GUILayout.BeginArea(new Rect(14f, 148f, 225f, 360f), "QA Rápido (Debug)", GUI.skin.window);
                 if (GUILayout.Button("+50 Puntos [F2]")) GameManager.Instance?.AddScore(50);
+                if (GUILayout.Button("+$50 Billetes")) GameManager.Instance?.AddBills(50);
                 if (GUILayout.Button("Saltar Nivel [F3]")) GameManager.Instance?.AdvanceToNextLevel();
+                if (GUILayout.Button("Invocar Jefe [F8]")) GameManager.Instance?.TriggerBossNowForDebug();
+                if (GUILayout.Button("Dañar Jefe -5 [F9]")) BossController2D.ActiveBoss?.TakeDamage(5);
                 if (GUILayout.Button("-1 Vida [F4]")) ApplyDebugDamage();
                 if (GUILayout.Button("+1 Vida [F5]")) GameManager.Instance?.HealPlayer(1);
                 if (GUILayout.Button("Forzar Game Over [F6]")) ForceGameOver();

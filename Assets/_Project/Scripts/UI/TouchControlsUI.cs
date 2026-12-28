@@ -11,7 +11,8 @@ namespace Arixu.UI
         MoveLeft,
         MoveRight,
         Jump,
-        SpecialAttackBan
+        SpecialAttackBan,
+        CycleWeapon
     }
 
     /// <summary>
@@ -72,6 +73,9 @@ namespace Arixu.UI
                     break;
                 case TouchControlAction.SpecialAttackBan:
                     bridge.TriggerAttackDown();
+                    break;
+                case TouchControlAction.CycleWeapon:
+                    bridge.TriggerCycleWeaponDown();
                     break;
             }
         }
@@ -148,6 +152,7 @@ namespace Arixu.UI
         [SerializeField] private TouchHoldButton rightButton;
         [SerializeField] private TouchHoldButton jumpButton;
         [SerializeField] private TouchHoldButton banButton;
+        [SerializeField] private TouchHoldButton cycleWeaponButton;
         [SerializeField] private Image banCooldownOverlay;
 
         private void Awake()
@@ -160,6 +165,7 @@ namespace Arixu.UI
             if (rightButton != null) rightButton.Configure(TouchControlAction.MoveRight, inputBridge);
             if (jumpButton != null) jumpButton.Configure(TouchControlAction.Jump, inputBridge);
             if (banButton != null) banButton.Configure(TouchControlAction.SpecialAttackBan, inputBridge);
+            if (cycleWeaponButton != null) cycleWeaponButton.Configure(TouchControlAction.CycleWeapon, inputBridge);
 
             ApplyVisibility();
         }

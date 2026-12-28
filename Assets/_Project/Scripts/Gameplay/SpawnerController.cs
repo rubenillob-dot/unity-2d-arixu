@@ -16,6 +16,10 @@ namespace Arixu.Gameplay
         [SerializeField] private FlyingEnemy flyingEnemyPrefab;
         [SerializeField] private Collectible heartPickupPrefab;
 
+        [Header("Sistema de Jefes Modulares")]
+        [SerializeField] private BossController2D bossPrefab;
+        [SerializeField] private BossProjectile2D bossProjectilePrefab;
+
         [Header("Referencias de Escena (para cambiar fondo y suelo por nivel)")]
         [SerializeField] private SpriteRenderer backgroundRenderer;
         [SerializeField] private SpriteRenderer groundRenderer;
@@ -40,6 +44,7 @@ namespace Arixu.Gameplay
             if (GameManager.Instance != null)
             {
                 GameManager.Instance.OnLevelChanged += HandleLevelChanged;
+                GameManager.Instance.OnBossEncounterStarted += HandleBossEncounterStarted;
                 ApplyLevelConfig(GameManager.Instance.CurrentLevelConfig);
             }
         }
@@ -51,6 +56,8 @@ namespace Arixu.Gameplay
             {
                 GameManager.Instance.OnLevelChanged -= HandleLevelChanged;
                 GameManager.Instance.OnLevelChanged += HandleLevelChanged;
+                GameManager.Instance.OnBossEncounterStarted -= HandleBossEncounterStarted;
+                GameManager.Instance.OnBossEncounterStarted += HandleBossEncounterStarted;
                 ApplyLevelConfig(GameManager.Instance.CurrentLevelConfig);
             }
 
@@ -62,7 +69,19 @@ namespace Arixu.Gameplay
             if (GameManager.Instance != null)
             {
                 GameManager.Instance.OnLevelChanged -= HandleLevelChanged;
+                GameManager.Instance.OnBossEncounterStarted -= HandleBossEncounterStarted;
             }
+        }
+
+        private void HandleBossEncounterStarted(BossConfig bossConfig)
+        {
+            if (bossPrefab == null || bossConfig == null) return;
+
+            ClearActiveSpawnedObjects();
+            BossController2D boss = Instantiate(bossPrefab, new Vector3(0f, 6.8f, 0f), Quaternion.identity);
+            float endlessScale = GameManager.Instance != null ? GameManager.Instance.EndlessDifficultyMultiplier : 1f;
+            boss.Initialize(bossConfig, fallingHazardPrefab, bossProjectilePrefab, coinPrefab, endlessScale);
+            spawnTimer = 3.5f;
         }
 
         private void HandleLevelChanged(int displayLevel, LevelConfig config)
@@ -109,8 +128,24 @@ namespace Arixu.Gameplay
             spawnTimer -= Time.deltaTime;
             if (spawnTimer <= 0f)
             {
-                SpawnWeightedEntity();
-                spawnTimer = ComputeNextSpawnInterval();
+                // Durante un jefe, reducimos el spam a curaciones ocasionales y billetes de apoyo
+                if (GameManager.Instance != null && GameManager.Instance.IsBossFightActive)
+                {
+                    if (heartPickupPrefab != null && GameManager.Instance.CurrentLives < GameManager.Instance.MaxLives && Random.value < 0.45f)
+                    {
+                        SpawnHeartPickup();
+                    }
+                    else if (coinPrefab != null)
+                    {
+                        SpawnCoin();
+                    }
+                    spawnTimer = 4.2f;
+                }
+                else
+                {
+                    SpawnWeightedEntity();
+                    spawnTimer = ComputeNextSpawnInterval();
+                }
             }
         }
 
@@ -183,7 +218,8 @@ namespace Arixu.Gameplay
             float endlessScale = GameManager.Instance != null ? GameManager.Instance.EndlessDifficultyMultiplier : 1f;
             float speed = (activeConfig != null ? activeConfig.collectibleFallSpeed : 3.4f) * endlessScale;
             int points = activeConfig != null ? activeConfig.coinPoints : 10;
-            coin.Configure(speed, points);
+            int bills = activeConfig != null ? activeConfig.billValue : 5;
+            coin.Configure(speed, points, bills);
         }
 
         private void SpawnHeartPickup()
@@ -243,10 +279,12 @@ namespace Arixu.Gameplay
             foreach (var h in FindObjectsByType<FallingHazard>(FindObjectsSortMode.None)) Destroy(h.gameObject);
             foreach (var c in FindObjectsByType<Collectible>(FindObjectsSortMode.None)) Destroy(c.gameObject);
             foreach (var f in FindObjectsByType<FlyingEnemy>(FindObjectsSortMode.None)) Destroy(f.gameObject);
+            foreach (var bp in FindObjectsByType<BossProjectile2D>(FindObjectsSortMode.None)) Destroy(bp.gameObject);
 #else
             foreach (var h in FindObjectsOfType<FallingHazard>()) Destroy(h.gameObject);
             foreach (var c in FindObjectsOfType<Collectible>()) Destroy(c.gameObject);
             foreach (var f in FindObjectsOfType<FlyingEnemy>()) Destroy(f.gameObject);
+            foreach (var bp in FindObjectsOfType<BossProjectile2D>()) Destroy(bp.gameObject);
 #endif
         }
     }

@@ -14,7 +14,9 @@ namespace Arixu.UI
         [Header("Referencias UI")]
         [SerializeField] private Text highScoreText;
         [SerializeField] private Button playButton;
+        [SerializeField] private Button settingsButton;
         [SerializeField] private Button quitButton;
+        [SerializeField] private SettingsMenuController settingsMenu;
 
         private void Start()
         {
@@ -22,10 +24,11 @@ namespace Arixu.UI
 
             int savedHighScore = PlayerPrefs.GetInt(GameTagsAndLayers.PrefHighScore, 0);
             int savedBestLevel = PlayerPrefs.GetInt(GameTagsAndLayers.PrefBestLevel, 1);
+            int savedBills = PlayerPrefs.GetInt(GameTagsAndLayers.PrefTotalBills, 0);
 
             if (highScoreText != null)
             {
-                highScoreText.text = $"RÉCORD: {savedHighScore}  |  MEJOR NIVEL: {savedBestLevel}";
+                highScoreText.text = $"RÉCORD: {savedHighScore}  |  MEJOR NIVEL: {savedBestLevel}  |  BILLETES: ${savedBills}";
             }
 
             if (playButton != null)
@@ -34,11 +37,27 @@ namespace Arixu.UI
                 playButton.onClick.AddListener(OnPlayClicked);
             }
 
+            if (settingsButton != null)
+            {
+                settingsButton.onClick.RemoveAllListeners();
+                settingsButton.onClick.AddListener(OnSettingsClicked);
+            }
+
             if (quitButton != null)
             {
                 quitButton.onClick.RemoveAllListeners();
                 quitButton.onClick.AddListener(OnQuitClicked);
             }
+
+            if (settingsMenu != null)
+            {
+                settingsMenu.Close();
+            }
+        }
+
+        private void OnSettingsClicked()
+        {
+            settingsMenu?.Open();
         }
 
         private void OnPlayClicked()

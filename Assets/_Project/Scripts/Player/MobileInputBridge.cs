@@ -16,6 +16,7 @@ namespace Arixu.Player
         private bool jumpDownQueued;
         private bool jumpUpQueued;
         private bool attackDownQueued;
+        private bool cycleWeaponDownQueued;
 
         public float HorizontalAxis
         {
@@ -83,6 +84,11 @@ namespace Arixu.Player
             attackDownQueued = true;
         }
 
+        public void TriggerCycleWeaponDown()
+        {
+            cycleWeaponDownQueued = true;
+        }
+
         public bool ConsumeJumpDown()
         {
             if (!jumpDownQueued) return false;
@@ -104,6 +110,13 @@ namespace Arixu.Player
             return true;
         }
 
+        public bool ConsumeCycleWeaponDown()
+        {
+            if (!cycleWeaponDownQueued) return false;
+            cycleWeaponDownQueued = false;
+            return true;
+        }
+
         public void ResetInputs()
         {
             leftHeld = false;
@@ -111,6 +124,7 @@ namespace Arixu.Player
             jumpDownQueued = false;
             jumpUpQueued = false;
             attackDownQueued = false;
+            cycleWeaponDownQueued = false;
         }
     }
 }

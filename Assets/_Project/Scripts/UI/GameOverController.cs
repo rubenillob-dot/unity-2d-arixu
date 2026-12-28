@@ -27,11 +27,15 @@ namespace Arixu.UI
             int highScore = GameManager.Instance != null
                 ? GameManager.Instance.HighScore
                 : PlayerPrefs.GetInt(GameTagsAndLayers.PrefHighScore, 0);
+            int runBills = GameManager.Instance != null ? GameManager.Instance.CurrentRunBills : 0;
+            int totalBills = GameManager.Instance != null
+                ? GameManager.Instance.TotalBankBills
+                : PlayerPrefs.GetInt(GameTagsAndLayers.PrefTotalBills, 0);
             int levelReached = GameManager.Instance != null ? GameManager.Instance.DisplayLevelNumber : 1;
             bool isNewRecord = GameManager.Instance != null && GameManager.Instance.IsNewRecordThisRun;
 
-            if (finalScoreText != null) finalScoreText.text = $"PUNTUACIÓN FINAL: {finalScore}";
-            if (highScoreText != null) highScoreText.text = $"RÉCORD: {highScore}";
+            if (finalScoreText != null) finalScoreText.text = $"PUNTUACIÓN FINAL: {finalScore}  |  +$ {runBills}";
+            if (highScoreText != null) highScoreText.text = $"RÉCORD: {highScore}  |  BANCO: ${totalBills}";
             if (levelReachedText != null) levelReachedText.text = $"NIVEL ALCANZADO: {levelReached}";
             if (newRecordBadge != null) newRecordBadge.SetActive(isNewRecord);
 

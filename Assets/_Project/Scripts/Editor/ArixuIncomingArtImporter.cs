@@ -102,6 +102,36 @@ namespace Arixu.EditorTools
             registry.coin = ResolveSlot("Moneda", incomingPaths, "PH_Collectible_Coin.png",
                 new[] { "moneda", "coin", "oro", "gold" }, report);
 
+            registry.viceBill = ResolveSlot("Billete estilo GTA VI", incomingPaths, "PH_Collectible_ViceBill.png",
+                new[] { "billete", "bill", "vice", "cash", "dinero", "dolar", "buck", "gta" }, report);
+
+            registry.weaponPadel = ResolveSlot("Arma Pala de Padel", incomingPaths, "PH_Weapon_Padel.png",
+                new[] { "pala", "padel", "raqueta", "racket" }, report);
+
+            registry.weaponDumbbell = ResolveSlot("Arma Mancuerna", incomingPaths, "PH_Weapon_Dumbbell.png",
+                new[] { "mancuerna", "dumbbell", "pesa_mano", "gym_bar" }, report);
+
+            registry.weaponKettlebell = ResolveSlot("Arma Pesa Rusa (Kettlebell)", incomingPaths, "PH_Weapon_Kettlebell.png",
+                new[] { "kettlebell", "pesa_rusa", "pesarusa", "kettle" }, report);
+
+            registry.weaponWeightPlate = ResolveSlot("Arma Disco Olimpico", incomingPaths, "PH_Weapon_WeightPlate.png",
+                new[] { "disco", "plate", "weight_plate", "disco_gym", "20kg" }, report);
+
+            registry.bossAeroBus = ResolveSlot("Jefe 1 Aero-Bus", incomingPaths, "PH_Boss_AeroBus.png",
+                new[] { "boss_bus", "aerobus", "jefe_bus", "bus_boss", "autobus" }, report);
+
+            registry.bossStormCore = ResolveSlot("Jefe 2 Nucleo Tormenta", incomingPaths, "PH_Boss_StormCore.png",
+                new[] { "boss_storm", "tormenta", "storm_core", "jefe_tormenta" }, report);
+
+            registry.bossMegaLlama = ResolveSlot("Jefe 3 Mega-Llama Pinata", incomingPaths, "PH_Boss_MegaLlama.png",
+                new[] { "boss_llama", "llama", "pinata", "jefe_llama" }, report);
+
+            registry.bossMechaTitan = ResolveSlot("Jefe 4 Mecha-Titan", incomingPaths, "PH_Boss_MechaTitan.png",
+                new[] { "boss_mecha", "mecha", "titan", "robot_boss", "jefe_mecha" }, report);
+
+            registry.bossProjectile = ResolveSlot("Proyectil de Jefe", incomingPaths, "PH_Boss_Projectile.png",
+                new[] { "boss_proj", "proyectil_jefe", "rayo_jefe", "misil_jefe" }, report);
+
             registry.ground = ResolveSlot("Suelo", incomingPaths, "PH_Environment_Ground.png",
                 new[] { "suelo", "ground", "floor", "plataforma", "piso" }, report);
 
@@ -300,8 +330,9 @@ namespace Arixu.EditorTools
             UpdatePrefabSprite($"{PrefabsFolder}/Projectile_Ban.prefab", registry.attackBan);
             UpdatePrefabSprite($"{PrefabsFolder}/Enemy_Helicopter.prefab", registry.enemyHelicopter);
             UpdatePrefabSprite($"{PrefabsFolder}/Hazard_Falling.prefab", registry.fallingHazard);
-            UpdatePrefabSprite($"{PrefabsFolder}/Collectible_Coin.prefab", registry.coin);
+            UpdatePrefabSprite($"{PrefabsFolder}/Collectible_Coin.prefab", registry.viceBill != null ? registry.viceBill : registry.coin);
             UpdatePrefabSprite($"{PrefabsFolder}/Pickup_Heart.prefab", registry.heartPickup);
+            UpdatePrefabSprite($"{PrefabsFolder}/Boss_Projectile.prefab", registry.bossProjectile);
 
             UpdateLevelBackground($"{LevelsFolder}/Level_01_DirectoTranquilo.asset", registry.backgroundLevel1);
             UpdateLevelBackground($"{LevelsFolder}/Level_02_ChatDescontrolado.asset", registry.backgroundLevel2);

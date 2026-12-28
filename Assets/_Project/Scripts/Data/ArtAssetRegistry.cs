@@ -20,10 +20,24 @@ namespace Arixu.Data
         public Sprite fallingHazard;
 
         [Header("Coleccionables y HUD")]
+        public Sprite viceBill;
         public Sprite coin;
         public Sprite heartPickup;
         public Sprite uiHeartFull;
         public Sprite uiHeartEmpty;
+
+        [Header("Armas (Pádel, Gimnasio y BAN)")]
+        public Sprite weaponPadel;
+        public Sprite weaponDumbbell;
+        public Sprite weaponKettlebell;
+        public Sprite weaponWeightPlate;
+
+        [Header("Jefes Parodia (Estilo Battle Royale)")]
+        public Sprite bossAeroBus;
+        public Sprite bossStormCore;
+        public Sprite bossMegaLlama;
+        public Sprite bossMechaTitan;
+        public Sprite bossProjectile;
 
         [Header("Escenario y Fondos")]
         public Sprite ground;
