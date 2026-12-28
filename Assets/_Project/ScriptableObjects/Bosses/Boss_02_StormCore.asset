@@ -1,0 +1,30 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: de11a1bea42e88c4e846f07a51b0a463, type: 3}
+  m_Name: Boss_02_StormCore
+  m_EditorClassIdentifier: Assembly-CSharp::Arixu.Data.BossConfig
+  bossId: storm_core
+  bossName: "N\xDACLEO DE LA TORMENTA"
+  subtitle: "Jefe Nivel 2 \xB7 R\xE1fagas Violetas"
+  bossSprite: {fileID: 21300000, guid: 6f3792ea278206f27173cfd0cdce0406, type: 3}
+  bossTint: {r: 1, g: 1, b: 1, a: 1}
+  enrageTint: {r: 1, g: 0.48, b: 0.48, a: 1}
+  bossScale: 2.15
+  attackPattern: 1
+  maxHealth: 16
+  moveSpeed: 4.3
+  attackInterval: 1.5
+  enrageHealthPercent: 0.4
+  projectileTint: {r: 0.75, g: 0.28, b: 1, a: 1}
+  projectileSpeed: 6.4
+  rewardScore: 300
+  rewardBills: 40

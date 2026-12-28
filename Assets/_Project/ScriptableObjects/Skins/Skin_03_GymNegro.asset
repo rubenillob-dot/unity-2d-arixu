@@ -1,0 +1,26 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0089909e78d75af4499dc48774797055, type: 3}
+  m_Name: Skin_03_GymNegro
+  m_EditorClassIdentifier: Assembly-CSharp::Arixu.Data.CharacterSkinConfig
+  skinId: gym_negro
+  displayName: Gym Negro & Azul
+  unlockCostBills: 0
+  previewSprite: {fileID: 21300000, guid: d270a19d8a26f550cb5cc71b1abf78fc, type: 3}
+  idleSprite: {fileID: 21300000, guid: d270a19d8a26f550cb5cc71b1abf78fc, type: 3}
+  walkSprites:
+  - {fileID: 21300000, guid: db1f11854ec76c3e2eb01d6a43769d5d, type: 3}
+  - {fileID: 21300000, guid: d30c064a6d5559098633978fd6ab4605, type: 3}
+  jumpSprite: {fileID: 21300000, guid: a38d69e045fa8375f9b50d37a00c2d15, type: 3}
+  crouchSprite: {fileID: 21300000, guid: b7a52aceeb5ffe47870360c0d2f854ae, type: 3}
+  attackSprite: {fileID: 0}
+  idleFacesLeft: 0

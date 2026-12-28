@@ -1,0 +1,42 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ba87769ae87c75d42817864b0217dccb, type: 3}
+  m_Name: Level_01_DirectoTranquilo
+  m_EditorClassIdentifier: Assembly-CSharp::Arixu.Data.LevelConfig
+  levelNumber: 1
+  levelName: Directo Tranquilo
+  backgroundSprite: {fileID: 21300000, guid: 5a9207671b7a4f1cb5573d2e58282951, type: 3}
+  backgroundTint: {r: 1, g: 1, b: 1, a: 1}
+  groundTint: {r: 1, g: 1, b: 1, a: 1}
+  levelMusic: {fileID: 0}
+  useTimeGoal: 0
+  targetScoreToAdvance: 150
+  durationSeconds: 45
+  spawnInterval: 1.15
+  minSpawnInterval: 0.7
+  hazardFallSpeed: 4.4
+  collectibleFallSpeed: 3.3
+  flyingEnemySpeed: 3.6
+  maxActiveFlyingEnemies: 1
+  flyingEnemyMinY: 1.1
+  flyingEnemyMaxY: 3.6
+  flyingEnemiesDropHazards: 0
+  coinWeight: 48
+  hazardWeight: 36
+  flyingEnemyWeight: 12
+  heartPickupWeight: 8
+  coinPoints: 10
+  billValue: 5
+  hazardDestroyPoints: 15
+  flyingEnemyKillPoints: 30
+  levelBoss: {fileID: 11400000, guid: 50350bb56724fd14aad061c6d49caab4, type: 2}
+  spawnBossAtLevelGoal: 1

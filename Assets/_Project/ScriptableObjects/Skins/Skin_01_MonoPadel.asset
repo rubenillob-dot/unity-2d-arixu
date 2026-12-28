@@ -1,0 +1,26 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0089909e78d75af4499dc48774797055, type: 3}
+  m_Name: Skin_01_MonoPadel
+  m_EditorClassIdentifier: Assembly-CSharp::Arixu.Data.CharacterSkinConfig
+  skinId: mono_padel
+  displayName: "Mono P\xE1del"
+  unlockCostBills: 0
+  previewSprite: {fileID: 21300000, guid: 82ba405533c1c22d49ccdb7bde54535f, type: 3}
+  idleSprite: {fileID: 21300000, guid: 82ba405533c1c22d49ccdb7bde54535f, type: 3}
+  walkSprites:
+  - {fileID: 21300000, guid: 969742c1774b916c30a35a1d3fdb0bd2, type: 3}
+  - {fileID: 21300000, guid: 25aebbde58163bed743b682804bb7772, type: 3}
+  jumpSprite: {fileID: 21300000, guid: 2e5f9f27e552b22ab856b8b591a0a816, type: 3}
+  crouchSprite: {fileID: 21300000, guid: 798aa1336a0cc8555bd1b11136df7214, type: 3}
+  attackSprite: {fileID: 0}
+  idleFacesLeft: 0

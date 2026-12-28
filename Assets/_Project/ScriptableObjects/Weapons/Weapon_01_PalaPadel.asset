@@ -1,0 +1,32 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5a74b2ddbc7bd7e46844c3163422a3c7, type: 3}
+  m_Name: Weapon_01_PalaPadel
+  m_EditorClassIdentifier: Assembly-CSharp::Arixu.Data.WeaponConfig
+  weaponId: padel_racket
+  displayName: "Pala de P\xE1del"
+  description: "R\xE1pida y equilibrada para esquivar y rematar en el aire."
+  iconSprite: {fileID: 21300000, guid: 798aa1336a0cc8555bd1b11136df7214, type: 3}
+  projectileSprite: {fileID: 21300000, guid: 798aa1336a0cc8555bd1b11136df7214, type: 3}
+  projectileTint: {r: 1, g: 1, b: 1, a: 1}
+  burstColor: {r: 0.65, g: 0.35, b: 1, a: 1}
+  throwSfx: {fileID: 0}
+  damage: 1
+  cooldown: 0.85
+  projectileSpeed: 14
+  spinSpeed: 540
+  projectileScale: 0.9
+  projectileCount: 1
+  spreadAngle: 0
+  piercing: 0
+  gravityPull: 0
+  unlockCostBills: 0

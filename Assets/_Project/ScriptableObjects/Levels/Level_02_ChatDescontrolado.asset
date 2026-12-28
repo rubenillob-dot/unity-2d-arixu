@@ -1,0 +1,42 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ba87769ae87c75d42817864b0217dccb, type: 3}
+  m_Name: Level_02_ChatDescontrolado
+  m_EditorClassIdentifier: Assembly-CSharp::Arixu.Data.LevelConfig
+  levelNumber: 2
+  levelName: Chat Descontrolado
+  backgroundSprite: {fileID: 21300000, guid: 4b21db29e7b454500077860a40139480, type: 3}
+  backgroundTint: {r: 1, g: 1, b: 1, a: 1}
+  groundTint: {r: 0.95, g: 0.85, b: 1, a: 1}
+  levelMusic: {fileID: 0}
+  useTimeGoal: 0
+  targetScoreToAdvance: 500
+  durationSeconds: 45
+  spawnInterval: 0.9
+  minSpawnInterval: 0.52
+  hazardFallSpeed: 5.6
+  collectibleFallSpeed: 3.9
+  flyingEnemySpeed: 4.5
+  maxActiveFlyingEnemies: 2
+  flyingEnemyMinY: 1.1
+  flyingEnemyMaxY: 3.6
+  flyingEnemiesDropHazards: 1
+  coinWeight: 42
+  hazardWeight: 42
+  flyingEnemyWeight: 18
+  heartPickupWeight: 9
+  coinPoints: 15
+  billValue: 10
+  hazardDestroyPoints: 20
+  flyingEnemyKillPoints: 40
+  levelBoss: {fileID: 11400000, guid: 0c1ae356fa1d9ea4f924205f205c7c8f, type: 2}
+  spawnBossAtLevelGoal: 1

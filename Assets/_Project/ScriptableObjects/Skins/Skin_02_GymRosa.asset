@@ -1,0 +1,26 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0089909e78d75af4499dc48774797055, type: 3}
+  m_Name: Skin_02_GymRosa
+  m_EditorClassIdentifier: Assembly-CSharp::Arixu.Data.CharacterSkinConfig
+  skinId: gym_rosa
+  displayName: Gym Rosa & Azul
+  unlockCostBills: 0
+  previewSprite: {fileID: 21300000, guid: 9c8798af51bda03de59eee3ad34e6cd6, type: 3}
+  idleSprite: {fileID: 21300000, guid: 9c8798af51bda03de59eee3ad34e6cd6, type: 3}
+  walkSprites:
+  - {fileID: 21300000, guid: 8e2358e3fe7f4084a5e60004a922c215, type: 3}
+  - {fileID: 21300000, guid: 78dc4e4d94e0f51fccbe493e2b198630, type: 3}
+  jumpSprite: {fileID: 21300000, guid: 2be9c02b0415f0db438c34055de0f850, type: 3}
+  crouchSprite: {fileID: 21300000, guid: 3af01f1457d4efa6ed806a5a5c0d4c52, type: 3}
+  attackSprite: {fileID: 0}
+  idleFacesLeft: 0
