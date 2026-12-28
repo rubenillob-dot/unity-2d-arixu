@@ -17,9 +17,10 @@ echo   [3] Abrir carpeta Art\Incoming (para soltar tus sprites)
 echo   [4] Compilar APK Debug de Android (CLI)
 echo   [5] Instalar y abrir APK Debug por USB (ADB)
 echo   [6] Ver estado de Git y ultimos commits
+echo   [7] Compilar y previsualizar avance WebGL aparte (Builds\WebGL)
 echo   [0] Salir
 echo ============================================================
-set /p "OPT=Elige una opcion [0-6]: "
+set /p "OPT=Elige una opcion [0-7]: "
 
 if "%OPT%"=="1" goto OPEN_UNITY
 if "%OPT%"=="2" goto OPEN_EXPLORER
@@ -27,6 +28,7 @@ if "%OPT%"=="3" goto OPEN_INCOMING
 if "%OPT%"=="4" goto BUILD_APK
 if "%OPT%"=="5" goto INSTALL_APK
 if "%OPT%"=="6" goto GIT_STATUS
+if "%OPT%"=="7" goto BUILD_WEBGL
 if "%OPT%"=="0" exit /b 0
 goto MENU
 
@@ -72,5 +74,10 @@ git -C "%REPO_DIR%" status
 echo.
 git -C "%REPO_DIR%" log -n 5 --oneline
 echo.
+pause
+goto MENU
+
+:BUILD_WEBGL
+powershell -NoProfile -ExecutionPolicy Bypass -File "%REPO_DIR%\Tools\Build_WebGL_Preview.ps1"
 pause
 goto MENU

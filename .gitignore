@@ -72,6 +72,24 @@ crashlytics-build.properties
 /[Aa]ssets/[Ss]treamingAssets/aa.meta
 /[Aa]ssets/[Ss]treamingAssets/aa/*
 
+# Unity Cloud / Unity Version Control (Plastic SCM) / Collab temporaries
+.plastic/
+/.collabignore
+/[Cc]ollab-backup/
+/[Ww]ebGL[Bb]uild/
+ProjectSettings/*.bak
+
+# Credentials, API tokens, and Android signing keys (NEVER commit to public repo)
+.env
+.env.*
+*.token
+*.secret
+*.keystore
+*.jks
+*.p12
+google-services.json
+*service-account*.json
+
 # OS files
 .DS_Store
 Thumbs.db
