@@ -63,7 +63,7 @@ namespace Arixu.UI
         [SerializeField] private Button gameOverMenuButton;
 
         private bool subscribed;
-        private string currentWeaponName = "ARMA";
+        private string currentWeaponName = "MARTILLO BAN";
 
         private void Awake()
         {

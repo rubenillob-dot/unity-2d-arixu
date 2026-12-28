@@ -57,7 +57,8 @@ namespace Arixu.EditorTools
             {
                 string fileName = NormalizeForMatch(Path.GetFileNameWithoutExtension(path));
                 bool isBg = fileName.Contains("fondo") || fileName.Contains("bg") || fileName.Contains("background");
-                EnsureSpriteImportSettings(path, isBg ? 108f : 100f, autoFitPpuForIncoming: true, isBackground: isBg);
+                bool isPixelArt = fileName.Contains("ban_hammer");
+                EnsureSpriteImportSettings(path, isBg ? 108f : 100f, autoFitPpuForIncoming: true, isBackground: isBg, pointFilter: isPixelArt);
             }
 
             AssetDatabase.Refresh();
@@ -81,7 +82,7 @@ namespace Arixu.EditorTools
                 new[] { "simba", "perro", "dog", "mascota", "pet" }, report);
 
             registry.attackBan = ResolveSlot("Ataque BAN", incomingPaths, "PH_Attack_Ban.png",
-                new[] { "ban", "martillo", "hammer", "ataque", "attack", "proyectil" }, report);
+                new[] { "ban_hammer", "martillo", "hammer", "ban", "ataque", "attack", "proyectil" }, report);
 
             registry.enemyHelicopter = ResolveSlot("Helicoptero / Enemigo Volador", incomingPaths, "PH_Enemy_Helicopter.png",
                 new[] { "helicoptero", "helicopter", "heli", "volador", "flying", "enemigo", "enemy" }, report);
@@ -106,7 +107,8 @@ namespace Arixu.EditorTools
                 new[] { "billete", "bill", "vice", "cash", "dinero", "dolar", "buck", "gta" }, report);
 
             registry.weaponPadel = ResolveSlot("Arma Pala de Padel", incomingPaths, "PH_Weapon_Padel.png",
-                new[] { "pala", "padel", "raqueta", "racket" }, report);
+                new[] { "pala", "padel", "raqueta", "racket" }, report,
+                excludeKeywords: new[] { "skin", "idle", "walk", "jump", "crouch" });
 
             registry.weaponDumbbell = ResolveSlot("Arma Mancuerna", incomingPaths, "PH_Weapon_Dumbbell.png",
                 new[] { "mancuerna", "dumbbell", "pesa_mano", "gym_bar" }, report);
@@ -155,7 +157,7 @@ namespace Arixu.EditorTools
                 new[] { "btn_jump", "boton_salto", "saltar", "jump_btn" }, report);
 
             registry.uiBtnBan = ResolveSlot("Boton Tactil Ataque BAN", incomingPaths, "PH_UI_Btn_Ban.png",
-                new[] { "btn_ban", "boton_ban", "boton_ataque", "attack_btn", "ban_btn" }, report);
+                new[] { "btn_ban", "boton_ban", "boton_ataque", "attack_btn", "ban_btn", "ban_hammer" }, report);
 
             registry.appIcon = ResolveSlot("Icono App Android", incomingPaths, "PH_App_Icon.png",
                 new[] { "app_icon", "icono_app", "icon_android", "appicon" }, report);
@@ -303,7 +305,7 @@ namespace Arixu.EditorTools
             return results;
         }
 
-        private static void EnsureSpriteImportSettings(string assetPath, float defaultPpu, bool autoFitPpuForIncoming = false, bool isBackground = false)
+        private static void EnsureSpriteImportSettings(string assetPath, float defaultPpu, bool autoFitPpuForIncoming = false, bool isBackground = false, bool pointFilter = false)
         {
             TextureImporter importer = AssetImporter.GetAtPath(assetPath) as TextureImporter;
             if (importer == null) return;
@@ -331,6 +333,20 @@ namespace Arixu.EditorTools
             {
                 importer.mipmapEnabled = false;
                 dirty = true;
+            }
+
+            if (pointFilter)
+            {
+                if (importer.filterMode != FilterMode.Point)
+                {
+                    importer.filterMode = FilterMode.Point;
+                    dirty = true;
+                }
+                if (importer.textureCompression != TextureImporterCompression.Uncompressed)
+                {
+                    importer.textureCompression = TextureImporterCompression.Uncompressed;
+                    dirty = true;
+                }
             }
 
             if (autoFitPpuForIncoming)

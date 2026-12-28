@@ -39,15 +39,19 @@ namespace Arixu.Player
         [Header("Golpe de Pala / Parry de Bombas (ESPACIO)")]
         [SerializeField] private PadelSwingHitbox2D swingHitbox;
         [SerializeField, Range(0.2f, 1.5f)] private float swingCooldown = 0.42f;
+        [SerializeField, Min(1)] private int meleeSwingDamage = 1;
 
-        [Header("Arsenal Modular (Pala de Pádel, Gimnasio y BAN)")]
+        [Header("Arsenal Modular (Martillo BAN, Pala de Pádel y Gimnasio)")]
         [SerializeField] private BanProjectile2D banProjectilePrefab;
         [SerializeField] private Transform attackOrigin;
         [SerializeField] private List<WeaponConfig> availableWeapons = new List<WeaponConfig>();
         [Tooltip("Si está activo, todas las armas están desbloqueadas para probarlas al instante; desactívalo para exigir billetes ($).")]
         [SerializeField] private bool unlockAllWeaponsForTesting = true;
-        [SerializeField] private float attackCooldown = 1.0f;
+        [SerializeField] private float attackCooldown = 1.15f;
+        [Tooltip("Si está activo, el lanzamiento BAN apunta automáticamente hacia el Jefe activo o el enemigo volador más cercano con compensación de arco.")]
+        [SerializeField] private bool autoAimBanAtTargets = true;
         [SerializeField, Range(0f, 0.6f)] private float horizontalAimInfluence = 0.28f;
+        [SerializeField, Range(0f, 0.45f)] private float idleArcHorizontalTilt = 0.16f;
 
         [Header("Daño e Invulnerabilidad")]
         [SerializeField] private float invulnerabilityDuration = 1.5f;
@@ -132,9 +136,25 @@ namespace Arixu.Player
         {
             if (availableWeapons != null && availableWeapons.Count > 0)
             {
-                int savedIdx = PlayerPrefs.GetInt(GameTagsAndLayers.PrefSelectedWeapon, 0);
+                int defaultIdx = FindDefaultBanWeaponIndex();
+                int savedIdx = PlayerPrefs.HasKey(GameTagsAndLayers.PrefSelectedWeapon)
+                    ? PlayerPrefs.GetInt(GameTagsAndLayers.PrefSelectedWeapon, defaultIdx)
+                    : defaultIdx;
                 SelectWeapon(Mathf.Clamp(savedIdx, 0, availableWeapons.Count - 1), savePref: false);
             }
+        }
+
+        private int FindDefaultBanWeaponIndex()
+        {
+            if (availableWeapons == null) return 0;
+            for (int i = 0; i < availableWeapons.Count; i++)
+            {
+                if (availableWeapons[i] != null && availableWeapons[i].weaponId == "ban_hammer")
+                {
+                    return i;
+                }
+            }
+            return 0;
         }
 
         private void Update()
@@ -407,7 +427,7 @@ namespace Arixu.Player
             // Impulso visual de bateo / swing arcade
             transform.localScale = new Vector3(baseScale.x * 1.18f, baseScale.y * 0.9f, baseScale.z);
 
-            int meleeDmg = CurrentWeapon != null ? Mathf.Max(1, CurrentWeapon.damage) : 1;
+            int meleeDmg = Mathf.Max(1, meleeSwingDamage);
             if (swingHitbox != null)
             {
                 swingHitbox.ExecuteSwing(FacingDirection, this, meleeDmg);
@@ -430,7 +450,10 @@ namespace Arixu.Player
                 ? attackOrigin.position
                 : transform.position + Vector3.up * 0.85f;
 
-            Vector2 baseAimDir = new Vector2(moveInput * horizontalAimInfluence, 1f).normalized;
+            float projSpeed = weapon != null ? weapon.projectileSpeed : banProjectilePrefab.Speed;
+            float projGravity = weapon != null ? weapon.gravityPull : banProjectilePrefab.GravityPull;
+            Vector2 baseAimDir = ComputeBanAimDirection(spawnPos, projSpeed, projGravity);
+
             int count = weapon != null ? Mathf.Max(1, weapon.projectileCount) : 1;
             float spread = weapon != null ? weapon.spreadAngle : 14f;
 
@@ -458,9 +481,79 @@ namespace Arixu.Player
             }
 
             transform.localScale = new Vector3(baseScale.x * 1.14f, baseScale.y * 0.9f, baseScale.z);
-            Color fxCol = weapon != null ? weapon.burstColor : new Color(0.95f, 0.25f, 0.45f);
-            SimpleParticleBurst.Spawn(spawnPos, fxCol, 6, 3.2f, 0.25f);
+            Color fxCol = weapon != null ? weapon.burstColor : new Color(0.18f, 0.92f, 0.35f);
+            SimpleParticleBurst.Spawn(spawnPos, fxCol, 8, 3.4f, 0.26f);
             PlaySfx(weapon != null && weapon.throwSfx != null ? weapon.throwSfx : attackSfx);
+        }
+
+        private Vector2 ComputeBanAimDirection(Vector3 spawnPos, float projectileSpeed, float gravity)
+        {
+            if (autoAimBanAtTargets)
+            {
+                Transform target = FindBestAerialTarget(spawnPos);
+                if (target != null)
+                {
+                    Vector2 toTarget = (Vector2)(target.position - spawnPos);
+                    float dist = toTarget.magnitude;
+                    float safeSpeed = Mathf.Max(2.5f, projectileSpeed);
+                    float flightTime = Mathf.Clamp(dist / safeSpeed, 0.15f, 1.35f);
+
+                    // Compensación parabólica ligera para que el martillo trace un arco limpio hasta el objetivo
+                    Vector2 compensated = toTarget + Vector2.up * (0.5f * gravity * flightTime * flightTime);
+                    Vector2 dir = compensated.sqrMagnitude > 0.001f ? compensated.normalized : Vector2.up;
+                    dir.y = Mathf.Max(dir.y, 0.28f);
+                    return dir.normalized;
+                }
+            }
+
+            float aimX = Mathf.Abs(moveInput) > 0.05f
+                ? moveInput * horizontalAimInfluence
+                : FacingDirection * idleArcHorizontalTilt;
+            return new Vector2(aimX, 1f).normalized;
+        }
+
+        private Transform FindBestAerialTarget(Vector3 spawnPos)
+        {
+            if (mainCamera == null) mainCamera = Camera.main;
+            float halfHeight = mainCamera != null ? mainCamera.orthographicSize : 4.4f;
+            float halfWidth = mainCamera != null ? halfHeight * mainCamera.aspect : 7.82f;
+            Vector3 camPos = mainCamera != null ? mainCamera.transform.position : Vector3.zero;
+
+            // 1. Prioridad máxima: Jefe activo en pantalla
+            BossController2D activeBoss = BossController2D.ActiveBoss;
+            if (activeBoss != null && activeBoss.CurrentHealth > 0)
+            {
+                Vector3 bPos = activeBoss.transform.position;
+                if (Mathf.Abs(bPos.x - camPos.x) <= halfWidth + 1.5f)
+                {
+                    return activeBoss.transform;
+                }
+            }
+
+            // 2. Enemigo volador (helicóptero) más cercano dentro de pantalla
+#if UNITY_6000_0_OR_NEWER
+            FlyingEnemy[] enemies = FindObjectsByType<FlyingEnemy>(FindObjectsSortMode.None);
+#else
+            FlyingEnemy[] enemies = FindObjectsOfType<FlyingEnemy>();
+#endif
+            Transform best = null;
+            float bestDistSq = float.MaxValue;
+            for (int i = 0; i < enemies.Length; i++)
+            {
+                FlyingEnemy enemy = enemies[i];
+                if (enemy == null) continue;
+                Vector3 ePos = enemy.transform.position;
+                if (Mathf.Abs(ePos.x - camPos.x) > halfWidth + 0.8f) continue;
+
+                float dSq = (ePos - spawnPos).sqrMagnitude;
+                if (dSq < bestDistSq)
+                {
+                    bestDistSq = dSq;
+                    best = enemy.transform;
+                }
+            }
+
+            return best;
         }
 
         private void UpdateFacing()

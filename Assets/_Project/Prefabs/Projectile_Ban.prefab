@@ -29,7 +29,7 @@ Transform:
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 0.85, y: 0.85, z: 1}
+  m_LocalScale: {x: 1.05, y: 1.05, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 0}
@@ -83,12 +83,12 @@ SpriteRenderer:
   m_SortingLayer: -1
   m_SortingOrder: 5
   m_MaskInteraction: 0
-  m_Sprite: {fileID: 21300000, guid: a6f813e451d837a0b641984494184d84, type: 3}
+  m_Sprite: {fileID: 21300000, guid: 1a6b3afa155e13e4d870e93168e14151, type: 3}
   m_Color: {r: 1, g: 1, b: 1, a: 1}
   m_FlipX: 0
   m_FlipY: 0
   m_DrawMode: 0
-  m_Size: {x: 0.9869792, y: 1}
+  m_Size: {x: 1, y: 1}
   m_AdaptiveModeThreshold: 0.5
   m_SpriteTileMode: 0
   m_WasSpriteAssigned: 1
@@ -129,7 +129,7 @@ CircleCollider2D:
   m_CompositeOperation: 0
   m_CompositeOrder: 0
   m_Offset: {x: 0, y: 0}
-  m_Radius: 0.42
+  m_Radius: 0.45
 --- !u!114 &5297122672269333490
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -142,9 +142,12 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 18a637013daec3c498da65ae4d07fe35, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Arixu.Player.BanProjectile2D
-  speed: 13
+  speed: 7.8
   spinSpeed: 540
-  maxLifetime: 2.4
-  gravityPull: 0
-  damage: 1
+  maxLifetime: 4
+  gravityPull: 3.2
+  outOfBoundsMargin: 1.6
+  damage: 5
   destroyOnHit: 1
+  burstColor: {r: 0.18, g: 0.92, b: 0.35, a: 1}
+  impactFlashColor: {r: 1, g: 0.92, b: 0.25, a: 1}

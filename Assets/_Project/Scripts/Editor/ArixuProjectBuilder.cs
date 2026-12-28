@@ -284,8 +284,13 @@ namespace Arixu.EditorTools
 
         private static List<WeaponConfig> BuildOrUpdateWeaponConfigs(ArtAssetRegistry art)
         {
+            // Martillo BAN en índice 0 para que sea el ataque principal por defecto al pulsar B / BAN!
             return new List<WeaponConfig>
             {
+                CreateOrUpdateWeapon($"{WeaponsFolder}/Weapon_05_MartilloBan.asset",
+                    "ban_hammer", "Martillo BAN", "El martillo icónico de ImArixu: lanzamiento lento giratorio con arco y 5 HP de daño.",
+                    art.attackBan, new Color(0.18f, 0.92f, 0.35f), 5, 1.15f, 7.8f, 540f, 1.05f, 1, 0f, false, 3.2f, 0),
+
                 CreateOrUpdateWeapon($"{WeaponsFolder}/Weapon_01_PalaPadel.asset",
                     "padel_racket", "Pala de Pádel", "Rápida y equilibrada para esquivar y rematar en el aire.",
                     art.weaponPadel, new Color(0.65f, 0.35f, 1f), 1, 0.85f, 14f, 540f, 0.9f, 1, 0f, false, 0f, 0),
@@ -300,11 +305,7 @@ namespace Arixu.EditorTools
 
                 CreateOrUpdateWeapon($"{WeaponsFolder}/Weapon_04_DiscoGym.asset",
                     "gym_plate", "Disco Olímpico 20kg", "Disco perforante que atraviesa peligros y golpea fuerte (daño 2).",
-                    art.weaponWeightPlate, new Color(0.95f, 0.25f, 0.25f), 2, 1.5f, 12.5f, 760f, 1.0f, 1, 0f, true, 0f, 80),
-
-                CreateOrUpdateWeapon($"{WeaponsFolder}/Weapon_05_MartilloBan.asset",
-                    "ban_hammer", "Martillo BAN", "El ataque icónico de ImArixu: veloz y contundente (daño 2).",
-                    art.attackBan, new Color(0.96f, 0.25f, 0.55f), 2, 1.15f, 14.8f, 600f, 0.95f, 1, 0f, false, 0f, 0)
+                    art.weaponWeightPlate, new Color(0.95f, 0.25f, 0.25f), 2, 1.5f, 12.5f, 760f, 1.0f, 1, 0f, true, 0f, 80)
             };
         }
 
@@ -490,14 +491,22 @@ namespace Arixu.EditorTools
         {
             var bundle = new PrefabBundle();
 
-            // 1. Proyectil BAN / Arma
-            GameObject banGo = CreateSpriteObject("Projectile_Ban", art.attackBan, GameTagsAndLayers.SortingFX, 5, 0.85f);
+            // 1. Proyectil Martillo BAN / Arma (daño 5 HP, trayectoria lenta girando con arco)
+            GameObject banGo = CreateSpriteObject("Projectile_Ban", art.attackBan, GameTagsAndLayers.SortingFX, 5, 1.05f);
             banGo.tag = GameTagsAndLayers.TagPlayerProjectile;
             SetLayerSafe(banGo, GameTagsAndLayers.LayerProjectile);
             CircleCollider2D banCol = banGo.AddComponent<CircleCollider2D>();
             banCol.isTrigger = true;
-            banCol.radius = 0.42f;
-            banGo.AddComponent<BanProjectile2D>();
+            banCol.radius = 0.45f;
+            BanProjectile2D banComp = banGo.AddComponent<BanProjectile2D>();
+            SerializedObject banSo = new SerializedObject(banComp);
+            banSo.FindProperty("speed").floatValue = 7.8f;
+            banSo.FindProperty("spinSpeed").floatValue = 540f;
+            banSo.FindProperty("maxLifetime").floatValue = 4.0f;
+            banSo.FindProperty("gravityPull").floatValue = 3.2f;
+            banSo.FindProperty("damage").intValue = 5;
+            banSo.FindProperty("destroyOnHit").boolValue = true;
+            banSo.ApplyModifiedPropertiesWithoutUndo();
             GameObject banPrefabGo = SaveAndDestroyTempPrefab(banGo, $"{PrefabsFolder}/Projectile_Ban.prefab");
             bundle.BanProjectile = banPrefabGo.GetComponent<BanProjectile2D>();
 
@@ -1119,7 +1128,7 @@ namespace Arixu.EditorTools
                 new Vector2(0f, 20f), new Vector2(430f, 72f), ArixuThemeColors.PanelBase);
             AddNeonBorder(banBox.gameObject, ArixuThemeColors.WithAlpha(ArixuThemeColors.ElectricMagenta, 0.85f), 2f);
 
-            Image activeWeaponImg = CreateUiImage(banBox, "ActiveWeaponIcon", art.weaponPadel, new Vector2(-175f, 4f), new Vector2(54f, 54f));
+            Image activeWeaponImg = CreateUiImage(banBox, "ActiveWeaponIcon", art.attackBan != null ? art.attackBan : art.weaponPadel, new Vector2(-175f, 4f), new Vector2(56f, 56f));
             activeWeaponImg.preserveAspect = true;
 
             GameObject banFillObj = new GameObject("BanFill");
@@ -1136,7 +1145,7 @@ namespace Arixu.EditorTools
             banFillRt.offsetMin = new Vector2(74f, 6f);
             banFillRt.offsetMax = new Vector2(-10f, 0f);
 
-            TMP_Text banStatusTxt = CreateText(banBox, "BanStatusText", "[ESPACIO] PALA · [B] PALA DE PÁDEL", 18, FontStyle.Bold, ArixuThemeColors.TextPrimary, new Vector2(32f, 9f), new Vector2(335f, 34f));
+            TMP_Text banStatusTxt = CreateText(banBox, "BanStatusText", "[ESPACIO] PALA · [B] MARTILLO BAN", 18, FontStyle.Bold, ArixuThemeColors.TextPrimary, new Vector2(32f, 9f), new Vector2(335f, 34f));
 
             // Controles táctiles Android (visibles también en Editor para pruebas rápidas)
             TouchControlsUI touchControls = BuildTouchControls(safeRoot, art);
@@ -1268,9 +1277,20 @@ namespace Arixu.EditorTools
             crouchBtn.transform.localRotation = Quaternion.Euler(0f, 0f, 180f);
             CreateText(crouchBtn.transform, "CrouchHint", "BAJAR", 17, FontStyle.Bold, Color.white, new Vector2(0f, 44f), new Vector2(110f, 26f)).transform.localRotation = Quaternion.Euler(0f, 0f, 180f);
 
-            // Saltar, Atacar y Cambiar Arma (abajo-derecha)
-            TouchHoldButton banBtn = CreateTouchActionButton(rootRt, "Btn_Touch_Ban", art.uiBtnBan,
+            // Saltar, Atacar (Martillo BAN!) y Cambiar Arma (abajo-derecha)
+            Sprite banBtnIcon = art.attackBan != null ? art.attackBan : art.uiBtnBan;
+            TouchHoldButton banBtn = CreateTouchActionButton(rootRt, "Btn_Touch_Ban", AssetDatabase.GetBuiltinExtraResource<Sprite>("UI/Skin/Knob.psd"),
                 new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(-290f, 115f), new Vector2(154f, 154f), TouchControlAction.SpecialAttackBan);
+            Image banBtnBg = banBtn.GetComponent<Image>();
+            if (banBtnBg != null)
+            {
+                banBtnBg.color = new Color(0.08f, 0.24f, 0.14f, 0.9f);
+            }
+            AddNeonBorder(banBtn.gameObject, new Color(0.18f, 0.92f, 0.35f, 0.95f), 3f);
+            Image banHammerIcon = CreateUiImage(banBtn.transform, "BanHammerIcon", banBtnIcon, new Vector2(0f, 8f), new Vector2(114f, 114f));
+            banHammerIcon.preserveAspect = true;
+            CreateText(banBtn.transform, "BanLabel", "BAN!", 20, FontStyle.Bold, ArixuThemeColors.ArcadeGold, new Vector2(0f, -52f), new Vector2(120f, 28f));
+
             TouchHoldButton jumpBtn = CreateTouchActionButton(rootRt, "Btn_Touch_Jump", art.uiBtnJump,
                 new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(-115f, 125f), new Vector2(162f, 162f), TouchControlAction.Jump);
             TouchHoldButton cycleWeaponBtn = CreateTouchActionButton(rootRt, "Btn_Touch_Weapon", art.weaponDumbbell,

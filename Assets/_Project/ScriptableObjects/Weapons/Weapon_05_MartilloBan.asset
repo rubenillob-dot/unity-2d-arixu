@@ -14,19 +14,19 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Arixu.Data.WeaponConfig
   weaponId: ban_hammer
   displayName: Martillo BAN
-  description: "El ataque ic\xF3nico de ImArixu: veloz y contundente (da\xF1o 2)."
-  iconSprite: {fileID: 21300000, guid: a6f813e451d837a0b641984494184d84, type: 3}
-  projectileSprite: {fileID: 21300000, guid: a6f813e451d837a0b641984494184d84, type: 3}
+  description: "El martillo ic\xF3nico de ImArixu: lanzamiento lento giratorio con arco y 5 HP de da\xF1o."
+  iconSprite: {fileID: 21300000, guid: 1a6b3afa155e13e4d870e93168e14151, type: 3}
+  projectileSprite: {fileID: 21300000, guid: 1a6b3afa155e13e4d870e93168e14151, type: 3}
   projectileTint: {r: 1, g: 1, b: 1, a: 1}
-  burstColor: {r: 0.96, g: 0.25, b: 0.55, a: 1}
+  burstColor: {r: 0.18, g: 0.92, b: 0.35, a: 1}
   throwSfx: {fileID: 0}
-  damage: 2
+  damage: 5
   cooldown: 1.15
-  projectileSpeed: 14.8
-  spinSpeed: 600
-  projectileScale: 0.95
+  projectileSpeed: 7.8
+  spinSpeed: 540
+  projectileScale: 1.05
   projectileCount: 1
   spreadAngle: 0
   piercing: 0
-  gravityPull: 0
+  gravityPull: 3.2
   unlockCostBills: 0

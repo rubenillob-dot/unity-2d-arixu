@@ -15,8 +15,8 @@ MonoBehaviour:
   weaponId: padel_racket
   displayName: "Pala de P\xE1del"
   description: "R\xE1pida y equilibrada para esquivar y rematar en el aire."
-  iconSprite: {fileID: 21300000, guid: 798aa1336a0cc8555bd1b11136df7214, type: 3}
-  projectileSprite: {fileID: 21300000, guid: 798aa1336a0cc8555bd1b11136df7214, type: 3}
+  iconSprite: {fileID: 21300000, guid: 251140fa4e8157a16d2298ae6b4859dd, type: 3}
+  projectileSprite: {fileID: 21300000, guid: 251140fa4e8157a16d2298ae6b4859dd, type: 3}
   projectileTint: {r: 1, g: 1, b: 1, a: 1}
   burstColor: {r: 0.65, g: 0.35, b: 1, a: 1}
   throwSfx: {fileID: 0}

@@ -282,17 +282,20 @@ MonoBehaviour:
     m_Bits: 64
   swingHitbox: {fileID: 8072961327525982935}
   swingCooldown: 0.42
+  meleeSwingDamage: 1
   banProjectilePrefab: {fileID: 5297122672269333490, guid: ae253cc4b7fb0434289fdd5ce548fba0, type: 3}
   attackOrigin: {fileID: 6098129376834703663}
   availableWeapons:
+  - {fileID: 11400000, guid: 6d9a8d3d20574e349a3a9318cf68792d, type: 2}
   - {fileID: 11400000, guid: f74b6184e255a2a48be640c37416650a, type: 2}
   - {fileID: 11400000, guid: 1a59a8cd71c916f498141ca6f8b1bcb1, type: 2}
   - {fileID: 11400000, guid: c5aa6964eaba939499711156250a5f04, type: 2}
   - {fileID: 11400000, guid: 80214b8b255f898488b0c59498e015e5, type: 2}
-  - {fileID: 11400000, guid: 6d9a8d3d20574e349a3a9318cf68792d, type: 2}
   unlockAllWeaponsForTesting: 1
-  attackCooldown: 1
+  attackCooldown: 1.15
+  autoAimBanAtTargets: 1
   horizontalAimInfluence: 0.28
+  idleArcHorizontalTilt: 0.16
   invulnerabilityDuration: 1.5
   blinkInterval: 0.1
   hurtHopForce: 5.5

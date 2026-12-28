@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Arixu.Data.ArtAssetRegistry
   playerImArixu: {fileID: 21300000, guid: 1fd6d92881bc87e934f62ad38aa88130, type: 3}
   companionSimba: {fileID: 21300000, guid: a39bd5102ace8de7602d5664075a907f, type: 3}
-  attackBan: {fileID: 21300000, guid: a6f813e451d837a0b641984494184d84, type: 3}
+  attackBan: {fileID: 21300000, guid: 1a6b3afa155e13e4d870e93168e14151, type: 3}
   enemyHelicopter: {fileID: 21300000, guid: 0db827dc73e4a5cafefc36221569740a, type: 3}
   fallingHazard: {fileID: 21300000, guid: 082e1c4f7b548c419253077883adc04e, type: 3}
   viceBill: {fileID: 21300000, guid: 07a648a96168db077a2384ff7c18e072, type: 3}
@@ -22,7 +22,7 @@ MonoBehaviour:
   heartPickup: {fileID: 21300000, guid: bd3d187cb453e89b09c0a1ae3a1c4bfc, type: 3}
   uiHeartFull: {fileID: 21300000, guid: 54b1cd49f1d01a666a979c8216220e59, type: 3}
   uiHeartEmpty: {fileID: 21300000, guid: 87927d9af9fca73b71b7abf613cd58ad, type: 3}
-  weaponPadel: {fileID: 21300000, guid: 798aa1336a0cc8555bd1b11136df7214, type: 3}
+  weaponPadel: {fileID: 21300000, guid: 251140fa4e8157a16d2298ae6b4859dd, type: 3}
   weaponDumbbell: {fileID: 21300000, guid: b605df65ba33fc32858cba96ab5de548, type: 3}
   weaponKettlebell: {fileID: 21300000, guid: ae96404750654b9b5e1a136b8b5b268e, type: 3}
   weaponWeightPlate: {fileID: 21300000, guid: caade6f685ef19b874c7fc358d15caec, type: 3}
@@ -38,7 +38,7 @@ MonoBehaviour:
   uiBtnLeft: {fileID: 21300000, guid: bc246b1f5eddfe4fab5ee534f1cbd2c6, type: 3}
   uiBtnRight: {fileID: 21300000, guid: 28b2aa0c92548a56069b177aee386f19, type: 3}
   uiBtnJump: {fileID: 21300000, guid: c1ebc7f4977f642d28206925984e3b34, type: 3}
-  uiBtnBan: {fileID: 21300000, guid: 86c728062ebef8781e436f170c340c89, type: 3}
+  uiBtnBan: {fileID: 21300000, guid: 1a6b3afa155e13e4d870e93168e14151, type: 3}
   appIcon: {fileID: 21300000, guid: ba7f9eb8f855ef3a339803767c38b004, type: 3}
   logoArixu: {fileID: 21300000, guid: d1ff34ec1754005134e1d7207faa8192, type: 3}
   skinPadelIdle: {fileID: 21300000, guid: 82ba405533c1c22d49ccdb7bde54535f, type: 3}
