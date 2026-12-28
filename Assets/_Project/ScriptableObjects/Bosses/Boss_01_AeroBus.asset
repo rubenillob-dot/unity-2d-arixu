@@ -18,13 +18,13 @@ MonoBehaviour:
   bossSprite: {fileID: 21300000, guid: 7b94cf71f58cd10b1665c80e5a658a01, type: 3}
   bossTint: {r: 1, g: 1, b: 1, a: 1}
   enrageTint: {r: 1, g: 0.48, b: 0.48, a: 1}
-  bossScale: 2.3
+  bossScale: 2.4
   attackPattern: 0
-  maxHealth: 12
+  maxHealth: 10
   moveSpeed: 3.8
-  attackInterval: 1.6
+  attackInterval: 1.55
   enrageHealthPercent: 0.4
   projectileTint: {r: 0.25, g: 0.78, b: 1, a: 1}
-  projectileSpeed: 5.8
+  projectileSpeed: 5.6
   rewardScore: 200
   rewardBills: 25

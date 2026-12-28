@@ -103,6 +103,9 @@ namespace Arixu.Gameplay
                     backgroundRenderer.sprite = activeConfig.backgroundSprite;
                 }
                 backgroundRenderer.color = activeConfig.backgroundTint;
+
+                BackgroundFitter2D fitter = backgroundRenderer.GetComponent<BackgroundFitter2D>();
+                if (fitter != null) fitter.FitNow();
             }
 
             if (groundRenderer != null)
@@ -120,7 +123,7 @@ namespace Arixu.Gameplay
 
         private void Update()
         {
-            if (GameManager.Instance != null && (!GameManager.Instance.IsGameActive || GameManager.Instance.IsPaused || GameManager.Instance.IsLevelCleared || GameManager.Instance.IsGameOver))
+            if (GameManager.Instance != null && !GameManager.Instance.IsGameplayRunning)
             {
                 return;
             }
@@ -280,11 +283,13 @@ namespace Arixu.Gameplay
             foreach (var c in FindObjectsByType<Collectible>(FindObjectsSortMode.None)) Destroy(c.gameObject);
             foreach (var f in FindObjectsByType<FlyingEnemy>(FindObjectsSortMode.None)) Destroy(f.gameObject);
             foreach (var bp in FindObjectsByType<BossProjectile2D>(FindObjectsSortMode.None)) Destroy(bp.gameObject);
+            foreach (var b in FindObjectsByType<BossController2D>(FindObjectsSortMode.None)) Destroy(b.gameObject);
 #else
             foreach (var h in FindObjectsOfType<FallingHazard>()) Destroy(h.gameObject);
             foreach (var c in FindObjectsOfType<Collectible>()) Destroy(c.gameObject);
             foreach (var f in FindObjectsOfType<FlyingEnemy>()) Destroy(f.gameObject);
             foreach (var bp in FindObjectsOfType<BossProjectile2D>()) Destroy(bp.gameObject);
+            foreach (var b in FindObjectsOfType<BossController2D>()) Destroy(b.gameObject);
 #endif
         }
     }

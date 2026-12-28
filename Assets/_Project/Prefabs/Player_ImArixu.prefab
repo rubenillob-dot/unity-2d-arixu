@@ -25,7 +25,7 @@ Transform:
   m_GameObject: {fileID: 2077838735272264428}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: -0.74, z: 0}
+  m_LocalPosition: {x: 0, y: -1.24, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -58,7 +58,7 @@ Transform:
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 1.55, y: 1.55, z: 1}
+  m_LocalScale: {x: 2.55, y: 2.55, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 7578965859930389535}
@@ -222,7 +222,7 @@ BoxCollider2D:
   m_UsedByEffector: 0
   m_CompositeOperation: 0
   m_CompositeOrder: 0
-  m_Offset: {x: 0, y: 0}
+  m_Offset: {x: 0, y: -0.06}
   m_SpriteTilingProperty:
     border: {x: 0, y: 0, z: 0, w: 0}
     pivot: {x: 0, y: 0}
@@ -232,7 +232,7 @@ BoxCollider2D:
     drawMode: 0
     adaptiveTiling: 0
   m_AutoTiling: 0
-  m_Size: {x: 0.88, y: 1.42}
+  m_Size: {x: 1.15, y: 2.32}
   m_EdgeRadius: 0
 --- !u!114 &8737703451463786682
 MonoBehaviour:
@@ -246,18 +246,18 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 6ca1d9d88dbe03e468a314e842bbf69e, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Arixu.Player.PlayerController2D
-  moveSpeed: 8.5
-  acceleration: 70
-  deceleration: 80
+  moveSpeed: 9
+  acceleration: 75
+  deceleration: 85
   clampToCameraBounds: 1
-  horizontalMargin: 0.65
-  jumpForce: 12.5
+  horizontalMargin: 0.85
+  jumpForce: 13
   coyoteTime: 0.1
   jumpBufferTime: 0.12
   crouchMoveMultiplier: 0.55
   crouchColliderHeightRatio: 0.55
   groundCheckPoint: {fileID: 2303371055806933064}
-  groundCheckSize: {x: 0.75, y: 0.16}
+  groundCheckSize: {x: 1.05, y: 0.22}
   groundLayer:
     serializedVersion: 2
     m_Bits: 64
@@ -326,7 +326,7 @@ Transform:
   m_GameObject: {fileID: 5518580339264434376}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0.85, z: 0}
+  m_LocalPosition: {x: 0, y: 1.32, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []

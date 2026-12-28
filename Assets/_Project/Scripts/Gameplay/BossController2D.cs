@@ -21,10 +21,10 @@ namespace Arixu.Gameplay
         [SerializeField] private BossProjectile2D bossProjectilePrefab;
         [SerializeField] private Collectible bonusBillPrefab;
 
-        [Header("Zona de Movimiento Superior")]
-        [SerializeField] private float arenaHalfWidth = 7.2f;
-        [SerializeField] private float hoverBaseY = 2.85f;
-        [SerializeField] private float entryStartY = 6.8f;
+        [Header("Zona de Movimiento Horizontal (Izquierda <-> Derecha)")]
+        [SerializeField] private float arenaHalfWidth = 6.4f;
+        [SerializeField] private float hoverBaseY = 1.95f;
+        [SerializeField] private float entryOffsetOutsideLeft = 2.4f;
 
         private BossConfig config;
         private SpriteRenderer sr;
@@ -72,11 +72,13 @@ namespace Arixu.Gameplay
             if (projectile != null) bossProjectilePrefab = projectile;
             if (billPrefab != null) bonusBillPrefab = billPrefab;
 
-            maxHealth = Mathf.RoundToInt((config != null ? config.maxHealth : 12) * difficultyScale);
+            // Vida exacta configurada por nivel: Nivel 1 = 10 HP, Nivel 2 = 20 HP, Nivel 3 = 30 HP
+            maxHealth = Mathf.Max(1, config != null ? config.maxHealth : 10);
             currentHealth = maxHealth;
             isEnraged = false;
             isEntering = true;
-            attackTimer = 1.2f;
+            horizontalDir = 1f;
+            attackTimer = 1.1f;
 
             if (sr != null && config != null)
             {
@@ -94,10 +96,11 @@ namespace Arixu.Gameplay
             Camera cam = Camera.main;
             if (cam != null)
             {
-                arenaHalfWidth = Mathf.Max(5.5f, cam.orthographicSize * cam.aspect - 1.6f);
+                arenaHalfWidth = Mathf.Max(5.2f, cam.orthographicSize * cam.aspect - 1.45f);
             }
 
-            transform.position = new Vector3(0f, entryStartY, 0f);
+            // El jefe entra desde el borde izquierdo desplazándose hacia la derecha
+            transform.position = new Vector3(-(arenaHalfWidth + entryOffsetOutsideLeft), hoverBaseY, 0f);
             FindPlayer();
 
             GameManager.Instance?.NotifyBossHealthChanged(config, currentHealth, maxHealth);
@@ -115,19 +118,24 @@ namespace Arixu.Gameplay
 
         private void Update()
         {
-            if (GameManager.Instance != null && (!GameManager.Instance.IsGameActive || GameManager.Instance.IsPaused || GameManager.Instance.IsLevelCleared))
+            if (GameManager.Instance != null && !GameManager.Instance.IsGameplayRunning)
             {
                 return;
             }
 
             if (isEntering)
             {
+                float targetEntryX = -arenaHalfWidth + 0.45f;
                 Vector3 pos = transform.position;
-                pos.y = Mathf.MoveTowards(pos.y, hoverBaseY, 4.5f * Time.deltaTime);
+                pos.x = Mathf.MoveTowards(pos.x, targetEntryX, 5.2f * Time.deltaTime);
+                pos.y = hoverBaseY;
                 transform.position = pos;
-                if (Mathf.Abs(pos.y - hoverBaseY) < 0.05f)
+                if (sr != null) sr.flipX = false;
+
+                if (Mathf.Abs(pos.x - targetEntryX) < 0.06f)
                 {
                     isEntering = false;
+                    horizontalDir = 1f;
                     if (CameraShake2D.Instance != null) CameraShake2D.Instance.Shake(0.22f, 0.2f);
                 }
                 return;
@@ -139,44 +147,46 @@ namespace Arixu.Gameplay
 
         private void UpdateMovement()
         {
-            float speed = (config != null ? config.moveSpeed : 3.8f) * (isEnraged ? 1.35f : 1f);
+            float speed = (config != null ? config.moveSpeed : 3.8f) * (isEnraged ? 1.32f : 1f);
             BossAttackPattern pattern = config != null ? config.attackPattern : BossAttackPattern.CarpetDropSweep;
             movePhase += Time.deltaTime * (isEnraged ? 2.4f : 1.7f);
 
             Vector3 pos = transform.position;
 
+            // Desplazamiento horizontal continuo izquierda <-> derecha rebotando dentro de la pantalla
+            pos.x += horizontalDir * speed * Time.deltaTime;
+            if (pos.x >= arenaHalfWidth)
+            {
+                pos.x = arenaHalfWidth;
+                horizontalDir = -1f;
+            }
+            else if (pos.x <= -arenaHalfWidth)
+            {
+                pos.x = -arenaHalfWidth;
+                horizontalDir = 1f;
+            }
+
             switch (pattern)
             {
                 case BossAttackPattern.CarpetDropSweep:
-                    pos.x += horizontalDir * speed * Time.deltaTime;
-                    pos.y = hoverBaseY + Mathf.Sin(movePhase * 1.4f) * 0.35f;
-                    if (pos.x >= arenaHalfWidth) { pos.x = arenaHalfWidth; horizontalDir = -1f; }
-                    else if (pos.x <= -arenaHalfWidth) { pos.x = -arenaHalfWidth; horizontalDir = 1f; }
+                    pos.y = hoverBaseY + Mathf.Sin(movePhase * 1.4f) * 0.28f;
                     break;
 
                 case BossAttackPattern.StormPulseVolley:
-                    pos.x = Mathf.Sin(movePhase * 0.85f) * arenaHalfWidth * 0.85f;
-                    pos.y = hoverBaseY + Mathf.Sin(movePhase * 1.7f) * 0.85f;
+                    pos.y = hoverBaseY + Mathf.Sin(movePhase * 2.0f) * 0.65f;
                     break;
 
                 case BossAttackPattern.PinataChaosBounce:
-                    pos.x += horizontalDir * (speed * 1.15f) * Time.deltaTime;
-                    pos.y = hoverBaseY - 0.3f + Mathf.Abs(Mathf.Sin(movePhase * 2.1f)) * 1.15f;
-                    if (pos.x >= arenaHalfWidth) { pos.x = arenaHalfWidth; horizontalDir = -1f; }
-                    else if (pos.x <= -arenaHalfWidth) { pos.x = -arenaHalfWidth; horizontalDir = 1f; }
+                    pos.y = hoverBaseY - 0.35f + Mathf.Abs(Mathf.Sin(movePhase * 2.2f)) * 0.95f;
                     break;
 
                 case BossAttackPattern.MechaBarrage:
-                    float targetX = playerTransform != null
-                        ? Mathf.Clamp(playerTransform.position.x, -arenaHalfWidth * 0.85f, arenaHalfWidth * 0.85f)
-                        : 0f;
-                    pos.x = Mathf.MoveTowards(pos.x, targetX, speed * 0.72f * Time.deltaTime);
-                    pos.y = hoverBaseY + Mathf.Sin(movePhase * 1.1f) * 0.3f;
+                    pos.y = hoverBaseY + Mathf.Sin(movePhase * 1.1f) * 0.25f;
                     break;
             }
 
             transform.position = pos;
-            if (sr != null && pattern != BossAttackPattern.StormPulseVolley)
+            if (sr != null)
             {
                 sr.flipX = horizontalDir < 0f;
             }

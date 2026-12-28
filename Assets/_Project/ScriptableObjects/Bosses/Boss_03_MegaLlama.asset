@@ -14,17 +14,17 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Arixu.Data.BossConfig
   bossId: mega_llama
   bossName: "MEGA-LLAMA PI\xD1ATA"
-  subtitle: "Jefe Nivel 3 \xB7 Lluvia de Bot\xEDn y Bombas"
+  subtitle: "Jefe Final Nivel 3 \xB7 Lluvia de Bot\xEDn y Bombas"
   bossSprite: {fileID: 21300000, guid: 90379ff0e64f3136e09231ac98d9d2e1, type: 3}
   bossTint: {r: 1, g: 1, b: 1, a: 1}
   enrageTint: {r: 1, g: 0.48, b: 0.48, a: 1}
-  bossScale: 2.2
+  bossScale: 2.45
   attackPattern: 2
-  maxHealth: 20
+  maxHealth: 30
   moveSpeed: 4.8
-  attackInterval: 1.35
+  attackInterval: 1.3
   enrageHealthPercent: 0.4
   projectileTint: {r: 0.96, g: 0.35, b: 0.75, a: 1}
   projectileSpeed: 6.6
-  rewardScore: 400
-  rewardBills: 60
+  rewardScore: 500
+  rewardBills: 75

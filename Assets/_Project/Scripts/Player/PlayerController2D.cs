@@ -20,14 +20,14 @@ namespace Arixu.Player
     public class PlayerController2D : MonoBehaviour
     {
         [Header("Movimiento Horizontal")]
-        [SerializeField] private float moveSpeed = 8.5f;
-        [SerializeField] private float acceleration = 70f;
-        [SerializeField] private float deceleration = 80f;
+        [SerializeField] private float moveSpeed = 9.0f;
+        [SerializeField] private float acceleration = 75f;
+        [SerializeField] private float deceleration = 85f;
         [SerializeField] private bool clampToCameraBounds = true;
-        [SerializeField] private float horizontalMargin = 0.65f;
+        [SerializeField] private float horizontalMargin = 0.85f;
 
         [Header("Salto y Agacharse (Crouch)")]
-        [SerializeField] private float jumpForce = 12.5f;
+        [SerializeField] private float jumpForce = 13.0f;
         [SerializeField] private float coyoteTime = 0.1f;
         [SerializeField] private float jumpBufferTime = 0.12f;
         [SerializeField, Range(0.25f, 0.9f)] private float crouchMoveMultiplier = 0.55f;
@@ -127,8 +127,10 @@ namespace Arixu.Player
 
         private void Update()
         {
-            if (GameManager.Instance != null && (!GameManager.Instance.IsGameActive || GameManager.Instance.IsPaused || GameManager.Instance.IsLevelCleared))
+            if (GameManager.Instance != null && !GameManager.Instance.IsGameplayRunning)
             {
+                moveInput = 0f;
+                crouchInputHeld = false;
                 return;
             }
 
@@ -144,9 +146,11 @@ namespace Arixu.Player
 
         private void FixedUpdate()
         {
-            if (GameManager.Instance != null && (!GameManager.Instance.IsGameActive || GameManager.Instance.IsPaused || GameManager.Instance.IsLevelCleared))
+            if (GameManager.Instance != null && !GameManager.Instance.IsGameplayRunning)
             {
-                SetVelocity(Vector2.zero);
+                Vector2 vel = GetVelocity();
+                vel.x = 0f;
+                SetVelocity(vel);
                 return;
             }
 

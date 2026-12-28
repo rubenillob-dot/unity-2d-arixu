@@ -61,7 +61,12 @@ namespace Arixu.EditorTools
             List<WeaponConfig> weapons = BuildOrUpdateWeaponConfigs(art);
             List<BossConfig> bosses = BuildOrUpdateBossConfigs(art);
             List<LevelConfig> levels = BuildOrUpdateLevelConfigs(art, bosses);
+
+            // Guardar ScriptableObjects en disco ANTES de construir prefabs y escenas para evitar referencias {fileID: 0}
+            AssetDatabase.SaveAssets();
+
             PrefabBundle prefabs = BuildOrUpdatePrefabs(art, weapons, skins);
+            AssetDatabase.SaveAssets();
 
             string mainMenuPath = $"{ScenesFolder}/{GameTagsAndLayers.SceneMainMenu}.unity";
             string gameScenePath = $"{ScenesFolder}/{GameTagsAndLayers.SceneGame}.unity";
@@ -77,7 +82,7 @@ namespace Arixu.EditorTools
             AssetDatabase.Refresh();
 
             EditorSceneManager.OpenScene(gameScenePath, OpenSceneMode.Single);
-            Debug.Log("[Arixu Builder] ¡Proyecto base generado con éxito! Logo oficial, 3 estilos/vestimentas animados, agacharse, armas de gimnasio, billetes y 4 jefes listos.");
+            Debug.Log("[Arixu Builder] ¡Proyecto actualizado! Fondo Full-Screen, ImArixu/Simba en primer plano, cuenta atrás 3-2-1-¡EMPIEZA! y 3 niveles con jefes (10/20/30 HP).");
         }
 
         [MenuItem("Tools/Arixu/3. Rebuild GameScene Only", false, 30)]
@@ -94,7 +99,10 @@ namespace Arixu.EditorTools
             List<WeaponConfig> weapons = BuildOrUpdateWeaponConfigs(art);
             List<BossConfig> bosses = BuildOrUpdateBossConfigs(art);
             List<LevelConfig> levels = BuildOrUpdateLevelConfigs(art, bosses);
+            AssetDatabase.SaveAssets();
+
             PrefabBundle prefabs = BuildOrUpdatePrefabs(art, weapons, skins);
+            AssetDatabase.SaveAssets();
 
             string gameScenePath = $"{ScenesFolder}/{GameTagsAndLayers.SceneGame}.unity";
             BuildGameScene(gameScenePath, art, levels, prefabs);
@@ -325,27 +333,23 @@ namespace Arixu.EditorTools
 
         private static List<BossConfig> BuildOrUpdateBossConfigs(ArtAssetRegistry art)
         {
+            // 3 Jefes principales con vida escalada exactamente: Nivel 1 = 10 HP, Nivel 2 = 20 HP, Nivel 3 = 30 HP
             return new List<BossConfig>
             {
                 CreateOrUpdateBoss($"{BossesFolder}/Boss_01_AeroBus.asset",
                     "aero_bus", "EL AERO-BUS TROLL", "Jefe Nivel 1 · Bombardeo Aéreo",
-                    art.bossAeroBus, BossAttackPattern.CarpetDropSweep, 12, 3.8f, 1.6f, 5.8f,
-                    new Color(0.25f, 0.78f, 1f), 200, 25, 2.3f),
+                    art.bossAeroBus, BossAttackPattern.CarpetDropSweep, 10, 3.8f, 1.55f, 5.6f,
+                    new Color(0.25f, 0.78f, 1f), 200, 25, 2.4f),
 
                 CreateOrUpdateBoss($"{BossesFolder}/Boss_02_StormCore.asset",
                     "storm_core", "NÚCLEO DE LA TORMENTA", "Jefe Nivel 2 · Ráfagas Violetas",
-                    art.bossStormCore, BossAttackPattern.StormPulseVolley, 16, 4.3f, 1.5f, 6.4f,
-                    new Color(0.75f, 0.28f, 1f), 300, 40, 2.15f),
+                    art.bossStormCore, BossAttackPattern.StormPulseVolley, 20, 4.3f, 1.45f, 6.2f,
+                    new Color(0.75f, 0.28f, 1f), 350, 45, 2.35f),
 
                 CreateOrUpdateBoss($"{BossesFolder}/Boss_03_MegaLlama.asset",
-                    "mega_llama", "MEGA-LLAMA PIÑATA", "Jefe Nivel 3 · Lluvia de Botín y Bombas",
-                    art.bossMegaLlama, BossAttackPattern.PinataChaosBounce, 20, 4.8f, 1.35f, 6.6f,
-                    new Color(0.96f, 0.35f, 0.75f), 400, 60, 2.2f),
-
-                CreateOrUpdateBoss($"{BossesFolder}/Boss_04_MechaTitan.asset",
-                    "mecha_titan", "MECHA-TITÁN PARODIA", "Jefe Nivel 4 · Salva Total",
-                    art.bossMechaTitan, BossAttackPattern.MechaBarrage, 26, 4.6f, 1.25f, 7.2f,
-                    new Color(1f, 0.42f, 0.18f), 550, 80, 2.4f)
+                    "mega_llama", "MEGA-LLAMA PIÑATA", "Jefe Final Nivel 3 · Lluvia de Botín y Bombas",
+                    art.bossMegaLlama, BossAttackPattern.PinataChaosBounce, 30, 4.8f, 1.30f, 6.6f,
+                    new Color(0.96f, 0.35f, 0.75f), 500, 75, 2.45f)
             };
         }
 
@@ -384,34 +388,27 @@ namespace Arixu.EditorTools
 
         private static List<LevelConfig> BuildOrUpdateLevelConfigs(ArtAssetRegistry art, List<BossConfig> bosses)
         {
-            var list = new List<LevelConfig>
+            // 3 niveles definidos con progresión de jefe 10 HP -> 20 HP -> 30 HP y Victoria al completar Nivel 3
+            return new List<LevelConfig>
             {
                 CreateOrUpdateLevel(
                     $"{LevelsFolder}/Level_01_DirectoTranquilo.asset",
                     1, "Directo Tranquilo", art.backgroundLevel1, Color.white, Color.white,
-                    150, 1.15f, 0.70f, 4.4f, 3.3f, 3.6f, 1, false,
+                    120, 1.15f, 0.72f, 4.3f, 3.2f, 3.6f, 1, false,
                     48f, 36f, 12f, 8f, 10, 5, 15, 30, bosses.Count > 0 ? bosses[0] : null),
 
                 CreateOrUpdateLevel(
                     $"{LevelsFolder}/Level_02_ChatDescontrolado.asset",
                     2, "Chat Descontrolado", art.backgroundLevel2, Color.white, new Color(0.95f, 0.85f, 1f),
-                    500, 0.90f, 0.52f, 5.6f, 3.9f, 4.5f, 2, true,
+                    380, 0.92f, 0.54f, 5.4f, 3.8f, 4.4f, 2, true,
                     42f, 42f, 18f, 9f, 15, 10, 20, 40, bosses.Count > 1 ? bosses[1] : null),
 
                 CreateOrUpdateLevel(
                     $"{LevelsFolder}/Level_03_CaosTotal.asset",
                     3, "Caos Total en Stream", art.backgroundLevel3, Color.white, new Color(1f, 0.82f, 0.78f),
-                    950, 0.74f, 0.40f, 6.6f, 4.4f, 5.2f, 3, true,
-                    38f, 46f, 24f, 10f, 20, 15, 25, 50, bosses.Count > 2 ? bosses[2] : null),
-
-                CreateOrUpdateLevel(
-                    $"{LevelsFolder}/Level_04_FinalMecha.asset",
-                    4, "Tormenta Mecha", art.backgroundLevel2, new Color(1f, 0.82f, 0.95f), new Color(1f, 0.72f, 0.72f),
-                    1500, 0.65f, 0.34f, 7.2f, 4.8f, 5.8f, 3, true,
-                    36f, 48f, 26f, 12f, 25, 20, 30, 60, bosses.Count > 3 ? bosses[3] : null)
+                    750, 0.76f, 0.42f, 6.4f, 4.3f, 5.1f, 3, true,
+                    38f, 46f, 24f, 10f, 20, 15, 25, 50, bosses.Count > 2 ? bosses[2] : null)
             };
-
-            return list;
         }
 
         private static LevelConfig CreateOrUpdateLevel(
@@ -460,8 +457,8 @@ namespace Arixu.EditorTools
             cfg.collectibleFallSpeed = collectibleSpeed;
             cfg.flyingEnemySpeed = flyingSpeed;
             cfg.maxActiveFlyingEnemies = maxFlying;
-            cfg.flyingEnemyMinY = 1.1f;
-            cfg.flyingEnemyMaxY = 3.6f;
+            cfg.flyingEnemyMinY = 0.6f;
+            cfg.flyingEnemyMaxY = 2.5f;
             cfg.flyingEnemiesDropHazards = flyingDrops;
             cfg.coinWeight = coinW;
             cfg.hazardWeight = hazardW;
@@ -493,13 +490,13 @@ namespace Arixu.EditorTools
             GameObject banPrefabGo = SaveAndDestroyTempPrefab(banGo, $"{PrefabsFolder}/Projectile_Ban.prefab");
             bundle.BanProjectile = banPrefabGo.GetComponent<BanProjectile2D>();
 
-            // 2. Jugador ImArixu (con hijo Visual separado para animaciones de caminar/saltar/agacharse + 3 estilos)
+            // 2. Jugador ImArixu (escala protagonista ~2.55 con colliders y pies alineados al suelo)
             GameObject playerGo = new GameObject("Player_ImArixu");
             playerGo.tag = GameTagsAndLayers.TagPlayer;
             SetLayerSafe(playerGo, GameTagsAndLayers.LayerPlayer);
 
             Sprite defaultPlayerSprite = art.skinPadelIdle != null ? art.skinPadelIdle : art.playerImArixu;
-            GameObject visualGo = CreateSpriteObject("Visual", defaultPlayerSprite, GameTagsAndLayers.SortingPlayer, 10, 1.55f);
+            GameObject visualGo = CreateSpriteObject("Visual", defaultPlayerSprite, GameTagsAndLayers.SortingPlayer, 10, 2.55f);
             visualGo.transform.SetParent(playerGo.transform, false);
             SpriteRenderer playerSr = visualGo.GetComponent<SpriteRenderer>();
 
@@ -509,19 +506,21 @@ namespace Arixu.EditorTools
             playerRb.collisionDetectionMode = CollisionDetectionMode2D.Continuous;
 
             BoxCollider2D playerCol = playerGo.AddComponent<BoxCollider2D>();
-            playerCol.size = new Vector2(0.88f, 1.42f);
+            playerCol.size = new Vector2(1.15f, 2.32f);
+            playerCol.offset = new Vector2(0f, -0.06f);
 
             GameObject groundCheck = new GameObject("GroundCheck");
             groundCheck.transform.SetParent(playerGo.transform, false);
-            groundCheck.transform.localPosition = new Vector3(0f, -0.74f, 0f);
+            groundCheck.transform.localPosition = new Vector3(0f, -1.24f, 0f);
 
             GameObject attackOrigin = new GameObject("AttackOrigin");
             attackOrigin.transform.SetParent(playerGo.transform, false);
-            attackOrigin.transform.localPosition = new Vector3(0f, 0.85f, 0f);
+            attackOrigin.transform.localPosition = new Vector3(0f, 1.32f, 0f);
 
             PlayerController2D playerCtrl = playerGo.AddComponent<PlayerController2D>();
             SerializedObject playerSo = new SerializedObject(playerCtrl);
             playerSo.FindProperty("groundCheckPoint").objectReferenceValue = groundCheck.transform;
+            playerSo.FindProperty("groundCheckSize").vector2Value = new Vector2(1.05f, 0.22f);
             playerSo.FindProperty("attackOrigin").objectReferenceValue = attackOrigin.transform;
             playerSo.FindProperty("banProjectilePrefab").objectReferenceValue = bundle.BanProjectile;
             playerSo.FindProperty("spriteRenderer").objectReferenceValue = playerSr;
@@ -551,11 +550,11 @@ namespace Arixu.EditorTools
 
             bundle.Player = SaveAndDestroyTempPrefab(playerGo, $"{PrefabsFolder}/Player_ImArixu.prefab");
 
-            // 3. Compañero Simba
-            GameObject simbaGo = CreateSpriteObject("Companion_Simba", art.companionSimba, GameTagsAndLayers.SortingPlayer, 8, 0.95f);
+            // 3. Compañero Simba (escala aumentada ~1.65 para protagonismo claro junto a ImArixu)
+            GameObject simbaGo = CreateSpriteObject("Companion_Simba", art.companionSimba, GameTagsAndLayers.SortingPlayer, 8, 1.65f);
             CircleCollider2D simbaCol = simbaGo.AddComponent<CircleCollider2D>();
             simbaCol.isTrigger = true;
-            simbaCol.radius = 0.45f;
+            simbaCol.radius = 0.42f;
             simbaGo.AddComponent<SimbaCompanion2D>();
             bundle.Simba = SaveAndDestroyTempPrefab(simbaGo, $"{PrefabsFolder}/Companion_Simba.prefab");
 
@@ -632,9 +631,55 @@ namespace Arixu.EditorTools
             return bundle;
         }
 
+        private static ArtAssetRegistry LoadArtFromDisk()
+        {
+            return AssetDatabase.LoadAssetAtPath<ArtAssetRegistry>(ArixuIncomingArtImporter.RegistryAssetPath);
+        }
+
+        private static List<CharacterSkinConfig> LoadSkinsFromDisk()
+        {
+            return new List<CharacterSkinConfig>
+            {
+                AssetDatabase.LoadAssetAtPath<CharacterSkinConfig>($"{SkinsFolder}/Skin_01_MonoPadel.asset"),
+                AssetDatabase.LoadAssetAtPath<CharacterSkinConfig>($"{SkinsFolder}/Skin_02_GymRosa.asset"),
+                AssetDatabase.LoadAssetAtPath<CharacterSkinConfig>($"{SkinsFolder}/Skin_03_GymNegro.asset")
+            };
+        }
+
+        private static List<LevelConfig> LoadLevelsFromDisk()
+        {
+            return new List<LevelConfig>
+            {
+                AssetDatabase.LoadAssetAtPath<LevelConfig>($"{LevelsFolder}/Level_01_DirectoTranquilo.asset"),
+                AssetDatabase.LoadAssetAtPath<LevelConfig>($"{LevelsFolder}/Level_02_ChatDescontrolado.asset"),
+                AssetDatabase.LoadAssetAtPath<LevelConfig>($"{LevelsFolder}/Level_03_CaosTotal.asset")
+            };
+        }
+
+        private static PrefabBundle LoadPrefabsFromDisk()
+        {
+            return new PrefabBundle
+            {
+                Player = AssetDatabase.LoadAssetAtPath<GameObject>($"{PrefabsFolder}/Player_ImArixu.prefab"),
+                Simba = AssetDatabase.LoadAssetAtPath<GameObject>($"{PrefabsFolder}/Companion_Simba.prefab"),
+                BanProjectile = AssetDatabase.LoadAssetAtPath<GameObject>($"{PrefabsFolder}/Projectile_Ban.prefab")?.GetComponent<BanProjectile2D>(),
+                Coin = AssetDatabase.LoadAssetAtPath<GameObject>($"{PrefabsFolder}/Collectible_Coin.prefab")?.GetComponent<Collectible>(),
+                HeartPickup = AssetDatabase.LoadAssetAtPath<GameObject>($"{PrefabsFolder}/Pickup_Heart.prefab")?.GetComponent<Collectible>(),
+                Hazard = AssetDatabase.LoadAssetAtPath<GameObject>($"{PrefabsFolder}/Hazard_Falling.prefab")?.GetComponent<FallingHazard>(),
+                Helicopter = AssetDatabase.LoadAssetAtPath<GameObject>($"{PrefabsFolder}/Enemy_Helicopter.prefab")?.GetComponent<FlyingEnemy>(),
+                Boss = AssetDatabase.LoadAssetAtPath<GameObject>($"{PrefabsFolder}/Boss_Modular.prefab")?.GetComponent<BossController2D>(),
+                BossProjectile = AssetDatabase.LoadAssetAtPath<GameObject>($"{PrefabsFolder}/Boss_Projectile.prefab")?.GetComponent<BossProjectile2D>()
+            };
+        }
+
         private static void BuildMainMenuScene(string scenePath, ArtAssetRegistry art, List<LevelConfig> levels, List<CharacterSkinConfig> skins)
         {
             Scene scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+
+            // Recargar assets desde disco tras NewScene(Single) porque Unity descarga assets no referenciados al cambiar de escena
+            art = LoadArtFromDisk();
+            levels = LoadLevelsFromDisk();
+            skins = LoadSkinsFromDisk();
 
             CreateMainCamera();
             CreateEventSystem();
@@ -704,6 +749,7 @@ namespace Arixu.EditorTools
         private static void BuildGameOverScene(string scenePath, ArtAssetRegistry art)
         {
             Scene scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+            art = LoadArtFromDisk();
 
             CreateMainCamera();
             CreateEventSystem();
@@ -742,50 +788,58 @@ namespace Arixu.EditorTools
         {
             Scene scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
 
+            // Recargar assets desde disco tras NewScene(Single) para asegurar GUIDs válidos en GameScene.unity
+            art = LoadArtFromDisk();
+            levels = LoadLevelsFromDisk();
+            prefabs = LoadPrefabsFromDisk();
+
             CreateMainCamera();
             CreateEventSystem();
             CreateGameManagerObject(levels);
 
-            // 1. Fondo a pantalla completa (cubre también móviles ultra-panorámicos 20:9 / 21:9)
+            // 1. Fondo a pantalla completa adaptable a 16:9 y cualquier móvil Android mediante BackgroundFitter2D
             GameObject bgObj = new GameObject("Background");
             bgObj.transform.position = new Vector3(0f, 0f, 5f);
             SpriteRenderer bgSr = bgObj.AddComponent<SpriteRenderer>();
             bgSr.sprite = art.backgroundLevel1;
             bgSr.sortingLayerName = GameTagsAndLayers.SortingBackground;
             bgSr.sortingOrder = -10;
-            FitSpriteToCameraView(bgObj.transform, bgSr, 22.5f, 11.2f);
+            BackgroundFitter2D bgFitter = bgObj.AddComponent<BackgroundFitter2D>();
+            bgFitter.FitNow();
 
-            // 2. Suelo y límites laterales
+            // 2. Suelo y límites laterales coordinados con Main Camera (orthographicSize = 4.4)
+            // Superficie superior de Ground: -3.95 + (0.64 * 1.4)/2 = -3.502
             GameObject envRoot = new GameObject("Environment");
 
             GameObject groundObj = new GameObject("Ground");
             groundObj.transform.SetParent(envRoot.transform, false);
-            groundObj.transform.position = new Vector3(0f, -4.55f, 0f);
+            groundObj.transform.position = new Vector3(0f, -3.95f, 0f);
             groundObj.tag = GameTagsAndLayers.TagGround;
             SetLayerSafe(groundObj, GameTagsAndLayers.LayerGround);
             SpriteRenderer groundSr = groundObj.AddComponent<SpriteRenderer>();
             groundSr.sprite = art.ground;
             groundSr.sortingLayerName = GameTagsAndLayers.SortingEnvironment;
             groundSr.sortingOrder = 0;
-            groundObj.transform.localScale = new Vector3(8.0f, 1.5f, 1f);
+            groundObj.transform.localScale = new Vector3(10.0f, 1.4f, 1f);
             BoxCollider2D groundCol = groundObj.AddComponent<BoxCollider2D>();
             groundCol.size = new Vector2(2.56f, 0.64f);
 
-            CreateSideWall(envRoot.transform, "Wall_Left", new Vector3(-9.35f, 0f, 0f));
-            CreateSideWall(envRoot.transform, "Wall_Right", new Vector3(9.35f, 0f, 0f));
+            CreateSideWall(envRoot.transform, "Wall_Left", new Vector3(-8.35f, 0f, 0f));
+            CreateSideWall(envRoot.transform, "Wall_Right", new Vector3(8.35f, 0f, 0f));
 
-            // 3. Instancias del Jugador y Simba
+            // 3. Instancias del Jugador y Simba pisando exactamente sobre y = -3.502
             GameObject playerInstance = (GameObject)PrefabUtility.InstantiatePrefab(prefabs.Player);
-            playerInstance.transform.position = new Vector3(0f, -3.35f, 0f);
+            playerInstance.transform.position = new Vector3(0f, -2.28f, 0f);
 
             GameObject simbaInstance = (GameObject)PrefabUtility.InstantiatePrefab(prefabs.Simba);
-            simbaInstance.transform.position = new Vector3(-1.45f, -3.62f, 0f);
+            simbaInstance.transform.position = new Vector3(-1.95f, -2.80f, 0f);
             SimbaCompanion2D simbaComp = simbaInstance.GetComponent<SimbaCompanion2D>();
             if (simbaComp != null)
             {
                 SerializedObject simbaSo = new SerializedObject(simbaComp);
                 simbaSo.FindProperty("playerTarget").objectReferenceValue = playerInstance.GetComponent<PlayerController2D>();
-                simbaSo.FindProperty("groundY").floatValue = -3.62f;
+                simbaSo.FindProperty("followOffsetX").floatValue = 1.85f;
+                simbaSo.FindProperty("groundY").floatValue = -2.80f;
                 simbaSo.ApplyModifiedPropertiesWithoutUndo();
             }
 
@@ -919,10 +973,33 @@ namespace Arixu.EditorTools
             // Controles táctiles Android (visibles también en Editor para pruebas rápidas)
             TouchControlsUI touchControls = BuildTouchControls(safeRoot, art);
 
-            // Panel Nivel Completado
-            RectTransform lvlPanel = CreatePanel(safeRoot, "LevelCompletePanel", new Vector2(720f, 360f), new Color(0.08f, 0.06f, 0.18f, 0.94f));
-            Text lvlCompleteTitle = CreateText(lvlPanel, "LevelCompleteTitle", "¡NIVEL 1 SUPERADO!", 48, FontStyle.Bold, new Color(0.35f, 0.96f, 0.62f), new Vector2(0f, 70f), new Vector2(640f, 80f));
-            Button nextLvlBtn = CreateButton(lvlPanel, "NextLevelButton", "SIGUIENTE NIVEL", new Vector2(0f, -65f), new Vector2(360f, 80f), new Color(0.58f, 0.22f, 0.92f));
+            // Cuenta atrás inicial centrada ("3", "2", "1", "¡EMPIEZA!")
+            GameObject countdownObj = new GameObject("CountdownRoot");
+            countdownObj.transform.SetParent(safeRoot, false);
+            RectTransform cdRootRt = countdownObj.AddComponent<RectTransform>();
+            cdRootRt.anchorMin = new Vector2(0.5f, 0.5f);
+            cdRootRt.anchorMax = new Vector2(0.5f, 0.5f);
+            cdRootRt.sizeDelta = new Vector2(960f, 260f);
+            cdRootRt.anchoredPosition = new Vector2(0f, 45f);
+
+            Text countdownTxt = CreateText(countdownObj.transform, "CountdownText", "3", 148, FontStyle.Bold, new Color(1f, 0.9f, 0.25f), Vector2.zero, new Vector2(940f, 240f));
+            Outline cdOutline = countdownTxt.gameObject.AddComponent<Outline>();
+            cdOutline.effectColor = new Color(0.06f, 0.04f, 0.14f, 0.95f);
+            cdOutline.effectDistance = new Vector2(5f, -5f);
+
+            CountdownController countdownCtrl = canvas.gameObject.AddComponent<CountdownController>();
+            SerializedObject cdSo = new SerializedObject(countdownCtrl);
+            cdSo.FindProperty("countdownRoot").objectReferenceValue = countdownObj;
+            cdSo.FindProperty("countdownText").objectReferenceValue = countdownTxt;
+            cdSo.FindProperty("stepDuration").floatValue = 0.85f;
+            cdSo.FindProperty("goDisplayDuration").floatValue = 0.65f;
+            cdSo.ApplyModifiedPropertiesWithoutUndo();
+
+            // Panel Nivel Completado / Victoria
+            RectTransform lvlPanel = CreatePanel(safeRoot, "LevelCompletePanel", new Vector2(780f, 420f), new Color(0.08f, 0.06f, 0.18f, 0.94f));
+            Text lvlCompleteTitle = CreateText(lvlPanel, "LevelCompleteTitle", "¡NIVEL 1 SUPERADO!", 44, FontStyle.Bold, new Color(0.35f, 0.96f, 0.62f), new Vector2(0f, 82f), new Vector2(720f, 160f));
+            Button nextLvlBtn = CreateButton(lvlPanel, "NextLevelButton", "SIGUIENTE NIVEL", new Vector2(0f, -95f), new Vector2(380f, 80f), new Color(0.58f, 0.22f, 0.92f));
+            Text nextLvlBtnLabel = nextLvlBtn.GetComponentInChildren<Text>();
             lvlPanel.gameObject.SetActive(false);
 
             // Panel Pausa + Menú de Ajustes + Cambiar Estilo en vivo
@@ -973,6 +1050,7 @@ namespace Arixu.EditorTools
             hudSo.FindProperty("levelCompletePanel").objectReferenceValue = lvlPanel.gameObject;
             hudSo.FindProperty("levelCompleteTitleText").objectReferenceValue = lvlCompleteTitle;
             hudSo.FindProperty("nextLevelButton").objectReferenceValue = nextLvlBtn;
+            hudSo.FindProperty("nextLevelButtonLabel").objectReferenceValue = nextLvlBtnLabel;
             hudSo.FindProperty("pausePanel").objectReferenceValue = pausePanel.gameObject;
             hudSo.FindProperty("resumeButton").objectReferenceValue = resumeBtn;
             hudSo.FindProperty("pauseChangeSkinButton").objectReferenceValue = pauseSkinBtn;
@@ -1152,7 +1230,7 @@ namespace Arixu.EditorTools
 
             Camera cam = camObj.AddComponent<Camera>();
             cam.orthographic = true;
-            cam.orthographicSize = 5f;
+            cam.orthographicSize = 4.4f;
             cam.clearFlags = CameraClearFlags.SolidColor;
             cam.backgroundColor = new Color(0.08f, 0.07f, 0.16f);
 
@@ -1183,6 +1261,7 @@ namespace Arixu.EditorTools
                 levelsProp.GetArrayElementAtIndex(i).objectReferenceValue = levels[i];
             }
             so.ApplyModifiedPropertiesWithoutUndo();
+            EditorUtility.SetDirty(gm);
         }
 
         private static void CreateSideWall(Transform parent, string name, Vector3 pos)

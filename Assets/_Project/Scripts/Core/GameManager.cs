@@ -20,8 +20,8 @@ namespace Arixu.Core
         [SerializeField] private bool loadGameOverSceneOnDeath = true;
         [SerializeField] private bool pauseOnLevelComplete = true;
 
-        [Header("Progresión de niveles")]
-        [Tooltip("Lista ordenada de ScriptableObjects LevelConfig. Si el jugador supera el último, entra en modo infinito escalable.")]
+        [Header("Progresión de niveles (3 Niveles Definidos)")]
+        [Tooltip("Lista ordenada de los 3 niveles (Nivel 1, Nivel 2 y Nivel 3). Al derrotar al jefe del Nivel 3 se gana la partida.")]
         [SerializeField] private List<LevelConfig> levels = new List<LevelConfig>();
 
         // Estado actual de la partida
@@ -34,25 +34,23 @@ namespace Arixu.Core
         public bool IsNewRecordThisRun { get; private set; }
         public int CurrentLevelIndex { get; private set; }
         public int DisplayLevelNumber => CurrentLevelIndex + 1;
+        public int TotalLevels => (levels != null && levels.Count > 0) ? levels.Count : 3;
+        public bool IsFinalLevel => CurrentLevelIndex >= TotalLevels - 1;
         public float LevelElapsedTime { get; private set; }
         public bool IsGameActive { get; private set; }
+        public bool IsCountdownActive { get; private set; }
         public bool IsPaused { get; private set; }
         public bool IsGameOver { get; private set; }
         public bool IsLevelCleared { get; private set; }
+        public bool IsVictory { get; private set; }
         public bool IsBossFightActive { get; private set; }
 
         /// <summary>
-        /// Multiplicador de dificultad adicional cuando el jugador supera todos los LevelConfig configurados.
+        /// True cuando la jugabilidad (movimiento, ataques, spawner, jefes) puede ejecutarse.
         /// </summary>
-        public float EndlessDifficultyMultiplier
-        {
-            get
-            {
-                if (levels == null || levels.Count == 0) return 1f;
-                int extraCycles = Mathf.Max(0, CurrentLevelIndex - (levels.Count - 1));
-                return 1f + extraCycles * 0.2f;
-            }
-        }
+        public bool IsGameplayRunning => IsGameActive && !IsCountdownActive && !IsPaused && !IsGameOver && !IsLevelCleared && !IsVictory;
+
+        public float EndlessDifficultyMultiplier => 1f;
 
         public LevelConfig CurrentLevelConfig
         {
@@ -71,6 +69,8 @@ namespace Arixu.Core
         public event Action<int, int> OnBillsChanged;             // (currentRunBills, totalBankBills)
         public event Action<int, LevelConfig> OnLevelChanged;     // (displayLevelNumber, config)
         public event Action<int, LevelConfig> OnLevelCompleted;   // (displayLevelNumber, config)
+        public event Action OnVictory;                            // Al derrotar al jefe del Nivel 3
+        public event Action<bool> OnCountdownChanged;             // (isCountdownActive)
         public event Action<BossConfig> OnBossEncounterStarted;   // (bossConfig)
         public event Action<BossConfig, int, int> OnBossHealthChanged; // (boss, hp, maxHp)
         public event Action<BossConfig> OnBossDefeated;           // (bossConfig)
@@ -117,13 +117,15 @@ namespace Arixu.Core
 
         private void Update()
         {
-            if (!IsGameActive || IsPaused || IsGameOver || IsLevelCleared) return;
+            if (!IsGameActive || IsPaused || IsGameOver || IsLevelCleared || IsVictory) return;
 
             if (Input.GetKeyDown(KeyCode.Escape) || Input.GetKeyDown(KeyCode.P))
             {
                 TogglePause();
                 return;
             }
+
+            if (IsCountdownActive) return;
 
             LevelElapsedTime += Time.deltaTime;
 
@@ -185,12 +187,20 @@ namespace Arixu.Core
             currentLevelStartScore = 0;
             LevelElapsedTime = 0f;
             IsPaused = false;
+            IsCountdownActive = false;
             IsGameOver = false;
             IsLevelCleared = false;
+            IsVictory = false;
             IsBossFightActive = false;
             IsGameActive = true;
 
             BroadcastFullState();
+        }
+
+        public void SetCountdownActive(bool active)
+        {
+            IsCountdownActive = active;
+            OnCountdownChanged?.Invoke(active);
         }
 
         public void BroadcastFullState()
@@ -224,7 +234,7 @@ namespace Arixu.Core
 
         public void AddScore(int points)
         {
-            if (!IsGameActive || IsGameOver || IsLevelCleared || points <= 0) return;
+            if (!IsGameplayRunning || points <= 0) return;
 
             CurrentScore += points;
             OnScoreChanged?.Invoke(CurrentScore);
@@ -402,11 +412,21 @@ namespace Arixu.Core
 
         private void CompleteCurrentLevel()
         {
-            if (IsLevelCleared) return;
+            if (IsLevelCleared || IsVictory) return;
 
-            IsLevelCleared = true;
             SaveHighScoreIfNeeded();
 
+            if (IsFinalLevel)
+            {
+                IsVictory = true;
+                IsLevelCleared = true;
+                IsGameActive = false;
+                if (pauseOnLevelComplete) Time.timeScale = 0f;
+                OnVictory?.Invoke();
+                return;
+            }
+
+            IsLevelCleared = true;
             if (pauseOnLevelComplete)
             {
                 Time.timeScale = 0f;
@@ -419,7 +439,13 @@ namespace Arixu.Core
         {
             if (IsGameOver) return;
 
-            CurrentLevelIndex++;
+            if (IsVictory || IsFinalLevel)
+            {
+                RetryRun();
+                return;
+            }
+
+            CurrentLevelIndex = Mathf.Min(CurrentLevelIndex + 1, TotalLevels - 1);
             currentLevelStartScore = CurrentScore;
             LevelElapsedTime = 0f;
             IsBossFightActive = false;

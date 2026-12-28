@@ -19,16 +19,16 @@ MonoBehaviour:
   groundTint: {r: 0.95, g: 0.85, b: 1, a: 1}
   levelMusic: {fileID: 0}
   useTimeGoal: 0
-  targetScoreToAdvance: 500
+  targetScoreToAdvance: 380
   durationSeconds: 45
-  spawnInterval: 0.9
-  minSpawnInterval: 0.52
-  hazardFallSpeed: 5.6
-  collectibleFallSpeed: 3.9
-  flyingEnemySpeed: 4.5
+  spawnInterval: 0.92
+  minSpawnInterval: 0.54
+  hazardFallSpeed: 5.4
+  collectibleFallSpeed: 3.8
+  flyingEnemySpeed: 4.4
   maxActiveFlyingEnemies: 2
-  flyingEnemyMinY: 1.1
-  flyingEnemyMaxY: 3.6
+  flyingEnemyMinY: 0.6
+  flyingEnemyMaxY: 2.5
   flyingEnemiesDropHazards: 1
   coinWeight: 42
   hazardWeight: 42

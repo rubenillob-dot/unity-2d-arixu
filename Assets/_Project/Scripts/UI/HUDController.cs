@@ -38,10 +38,11 @@ namespace Arixu.UI
         [SerializeField] private Button pauseHudButton;
         [SerializeField] private TouchControlsUI touchControlsUI;
 
-        [Header("Panel: Nivel Superado")]
+        [Header("Panel: Nivel Superado / Victoria")]
         [SerializeField] private GameObject levelCompletePanel;
         [SerializeField] private Text levelCompleteTitleText;
         [SerializeField] private Button nextLevelButton;
+        [SerializeField] private Text nextLevelButtonLabel;
 
         [Header("Panel: Pausa y Ajustes")]
         [SerializeField] private GameObject pausePanel;
@@ -160,6 +161,7 @@ namespace Arixu.UI
             gm.OnBillsChanged += UpdateBillsUI;
             gm.OnLevelChanged += UpdateLevelUI;
             gm.OnLevelCompleted += ShowLevelCompletePanel;
+            gm.OnVictory += ShowVictoryPanel;
             gm.OnBossEncounterStarted += ShowBossBar;
             gm.OnBossHealthChanged += UpdateBossBar;
             gm.OnBossDefeated += HideBossBar;
@@ -182,6 +184,7 @@ namespace Arixu.UI
             gm.OnBillsChanged -= UpdateBillsUI;
             gm.OnLevelChanged -= UpdateLevelUI;
             gm.OnLevelCompleted -= ShowLevelCompletePanel;
+            gm.OnVictory -= ShowVictoryPanel;
             gm.OnBossEncounterStarted -= ShowBossBar;
             gm.OnBossHealthChanged -= UpdateBossBar;
             gm.OnBossDefeated -= HideBossBar;
@@ -275,9 +278,11 @@ namespace Arixu.UI
         private void ShowBossBar(BossConfig boss)
         {
             if (bossBarRoot != null) bossBarRoot.SetActive(true);
+            int maxHp = boss != null ? boss.maxHealth : 10;
+            int lvl = GameManager.Instance != null ? GameManager.Instance.DisplayLevelNumber : 1;
             if (bossNameText != null && boss != null)
             {
-                bossNameText.text = $"JEFE: {boss.bossName}";
+                bossNameText.text = $"JEFE NIVEL {lvl} · {boss.bossName}  ({maxHp}/{maxHp})";
             }
             if (bossHealthSlider != null)
             {
@@ -290,9 +295,10 @@ namespace Arixu.UI
         private void UpdateBossBar(BossConfig boss, int currentHp, int maxHp)
         {
             if (bossBarRoot != null) bossBarRoot.SetActive(currentHp > 0);
+            int lvl = GameManager.Instance != null ? GameManager.Instance.DisplayLevelNumber : 1;
             if (bossNameText != null && boss != null)
             {
-                bossNameText.text = $"JEFE: {boss.bossName} ({currentHp}/{maxHp})";
+                bossNameText.text = $"JEFE NIVEL {lvl} · {boss.bossName}  ({currentHp}/{maxHp})";
             }
             if (bossHealthSlider != null)
             {
@@ -312,10 +318,11 @@ namespace Arixu.UI
 
             if (levelText != null)
             {
+                int total = GameManager.Instance != null ? GameManager.Instance.TotalLevels : 3;
                 string title = config != null && !string.IsNullOrEmpty(config.levelName)
                     ? config.levelName
-                    : "Modo Infinito";
-                levelText.text = $"NIVEL {displayLevel} · {title}";
+                    : $"Nivel {displayLevel}";
+                levelText.text = $"NIVEL {displayLevel}/{total} · {title}";
             }
         }
 
@@ -347,6 +354,27 @@ namespace Arixu.UI
             if (levelCompleteTitleText != null)
             {
                 levelCompleteTitleText.text = $"¡NIVEL {displayLevel} SUPERADO!";
+            }
+            if (nextLevelButtonLabel != null)
+            {
+                nextLevelButtonLabel.text = "SIGUIENTE NIVEL";
+            }
+        }
+
+        private void ShowVictoryPanel()
+        {
+            if (levelCompletePanel == null) return;
+
+            levelCompletePanel.SetActive(true);
+            if (levelCompleteTitleText != null)
+            {
+                int score = GameManager.Instance != null ? GameManager.Instance.CurrentScore : 0;
+                int bills = GameManager.Instance != null ? GameManager.Instance.CurrentRunBills : 0;
+                levelCompleteTitleText.text = $"¡VICTORIA TOTAL!\n3 NIVELES COMPLETADOS\nPUNTOS: {score}  |  +$ {bills}";
+            }
+            if (nextLevelButtonLabel != null)
+            {
+                nextLevelButtonLabel.text = "JUGAR DE NUEVO";
             }
         }
 
