@@ -2,25 +2,26 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
+using TMPro;
 using Arixu.Core;
 using Arixu.Data;
 
 namespace Arixu.UI
 {
     /// <summary>
-    /// Controlador completo de la escena MainMenu:
+    /// Controlador completo de la escena MainMenu (TextMeshPro SDF):
     /// - Botones principales grandes (PC y Android): PLAY, NIVELES, AUDIO, AJUSTES, RÉCORD/CRÉDITOS y SALIR.
-    /// - Selector visual en vivo de las 3 vestimentas de ImArixu.
+    /// - Tienda y selector visual en vivo de las 3 vestimentas de ImArixu desbloqueables con billetes ($).
     /// - Paneles integrados de Selección de Nivel (1-3), Audio rápido y Récord/Créditos de la comunidad.
     /// </summary>
     public class MainMenuController : MonoBehaviour
     {
         [Header("Encabezado y Botones Principales")]
-        [SerializeField] private Text highScoreText;
+        [SerializeField] private TMP_Text highScoreText;
         [SerializeField] private Button playButton;
         [SerializeField] private Button levelsButton;
         [SerializeField] private Button audioButton;
-        [SerializeField] private Text audioButtonLabel;
+        [SerializeField] private TMP_Text audioButtonLabel;
         [SerializeField] private Button settingsButton;
         [SerializeField] private Button creditsButton;
         [SerializeField] private Button quitButton;
@@ -38,26 +39,32 @@ namespace Arixu.UI
         [Header("Panel: Audio Rápido")]
         [SerializeField] private GameObject quickAudioPanel;
         [SerializeField] private Slider quickVolumeSlider;
-        [SerializeField] private Text quickVolumeText;
+        [SerializeField] private TMP_Text quickVolumeText;
         [SerializeField] private Button quickMuteButton;
-        [SerializeField] private Text quickMuteLabel;
+        [SerializeField] private TMP_Text quickMuteLabel;
         [SerializeField] private Image quickMuteBg;
         [SerializeField] private Button closeAudioButton;
 
         [Header("Panel: Récord y Créditos de la Comunidad")]
         [SerializeField] private GameObject creditsPanel;
-        [SerializeField] private Text creditsSummaryText;
+        [SerializeField] private TMP_Text creditsSummaryText;
         [SerializeField] private Button closeCreditsButton;
 
-        [Header("Selector de Vestimenta / Estilos de ImArixu")]
+        [Header("Tienda y Selector de Vestimenta / Estilos de ImArixu")]
         [SerializeField] private List<CharacterSkinConfig> availableSkins = new List<CharacterSkinConfig>();
         [SerializeField] private Image skinPreviewImage;
-        [SerializeField] private Text skinNameText;
+        [SerializeField] private TMP_Text skinNameText;
         [SerializeField] private Button prevSkinButton;
         [SerializeField] private Button nextSkinButton;
+        [SerializeField] private Button skinActionButton;
+        [SerializeField] private TMP_Text skinActionButtonLabel;
+        [SerializeField] private Image skinActionButtonBg;
+        [SerializeField] private TMP_Text skinFeedbackText;
 
-        private int selectedSkinIndex;
+        private int viewedSkinIndex;
+        private int equippedSkinIndex;
         private bool suppressSliderCallback;
+        private float feedbackTimer;
 
         private void Start()
         {
@@ -68,9 +75,34 @@ namespace Arixu.UI
             WireButtons();
             CloseAllSubPanels();
 
-            selectedSkinIndex = PlayerPrefs.GetInt(GameTagsAndLayers.PrefSelectedSkin, 0);
+            equippedSkinIndex = PlayerPrefs.GetInt(GameTagsAndLayers.PrefSelectedSkin, 0);
+            if (availableSkins != null && availableSkins.Count > 0)
+            {
+                equippedSkinIndex = Mathf.Clamp(equippedSkinIndex, 0, availableSkins.Count - 1);
+                if (!SkinUnlockManager.IsSkinUnlocked(availableSkins[equippedSkinIndex]))
+                {
+                    equippedSkinIndex = 0;
+                    PlayerPrefs.SetInt(GameTagsAndLayers.PrefSelectedSkin, 0);
+                    PlayerPrefs.Save();
+                }
+            }
+
+            viewedSkinIndex = equippedSkinIndex;
+            if (skinFeedbackText != null) skinFeedbackText.text = string.Empty;
             RefreshSkinPreview();
             RefreshAudioUI(AudioSettingsManager.MasterVolume, AudioSettingsManager.IsMuted);
+        }
+
+        private void Update()
+        {
+            if (feedbackTimer > 0f)
+            {
+                feedbackTimer -= Time.unscaledDeltaTime;
+                if (feedbackTimer <= 0f && skinFeedbackText != null)
+                {
+                    skinFeedbackText.text = string.Empty;
+                }
+            }
         }
 
         private void OnEnable()
@@ -123,9 +155,10 @@ namespace Arixu.UI
             // Créditos
             Bind(closeCreditsButton, CloseAllSubPanels);
 
-            // Selector de vestimenta
-            Bind(prevSkinButton, () => ChangeSkin(-1));
-            Bind(nextSkinButton, () => ChangeSkin(1));
+            // Selector y tienda de vestimenta
+            Bind(prevSkinButton, () => BrowseSkin(-1));
+            Bind(nextSkinButton, () => BrowseSkin(1));
+            Bind(skinActionButton, OnSkinActionClicked);
         }
 
         private static void Bind(Button btn, UnityEngine.Events.UnityAction action)
@@ -153,7 +186,7 @@ namespace Arixu.UI
         {
             int savedHighScore = PlayerPrefs.GetInt(GameTagsAndLayers.PrefHighScore, 0);
             int savedBestLevel = PlayerPrefs.GetInt(GameTagsAndLayers.PrefBestLevel, 1);
-            int savedBills = PlayerPrefs.GetInt(GameTagsAndLayers.PrefTotalBills, 0);
+            int savedBills = SkinUnlockManager.GetBankBills();
 
             if (highScoreText != null)
             {
@@ -164,11 +197,11 @@ namespace Arixu.UI
             {
                 creditsSummaryText.text =
                     $"TU RÉCORD ACTUAL: {savedHighScore} PTS\n" +
-                    $"MEJOR NIVEL ALCANZADO: {savedBestLevel} / 3   |   BILLETES GUARDADOS: ${savedBills}\n\n" +
+                    $"MEJOR NIVEL ALCANZADO: {savedBestLevel} / 3   |   BANCO: ${savedBills}\n\n" +
                     "CRÉDITOS DE LA COMUNIDAD:\n" +
                     "• Protagonistas: ImArixu & Simba\n" +
                     "• Proyecto Arcade 2D hecho con cariño para la comunidad de Ari\n" +
-                    "• Motor: Unity 6 (2D URP) · Compatible con Android y PC";
+                    "• Motor: Unity 6 (2D URP + TextMeshPro) · Android y PC";
             }
         }
 
@@ -216,31 +249,96 @@ namespace Arixu.UI
             }
         }
 
-        private void ChangeSkin(int delta)
+        private void BrowseSkin(int delta)
         {
             if (availableSkins == null || availableSkins.Count == 0) return;
-            selectedSkinIndex = (selectedSkinIndex + delta + availableSkins.Count * 4) % availableSkins.Count;
-            PlayerPrefs.SetInt(GameTagsAndLayers.PrefSelectedSkin, selectedSkinIndex);
-            PlayerPrefs.Save();
+            viewedSkinIndex = (viewedSkinIndex + delta + availableSkins.Count * 4) % availableSkins.Count;
             RefreshSkinPreview();
+        }
+
+        private void OnSkinActionClicked()
+        {
+            if (availableSkins == null || availableSkins.Count == 0) return;
+            CharacterSkinConfig skin = availableSkins[Mathf.Clamp(viewedSkinIndex, 0, availableSkins.Count - 1)];
+            if (skin == null) return;
+
+            if (SkinUnlockManager.IsSkinUnlocked(skin))
+            {
+                equippedSkinIndex = viewedSkinIndex;
+                PlayerPrefs.SetInt(GameTagsAndLayers.PrefSelectedSkin, equippedSkinIndex);
+                PlayerPrefs.Save();
+                ShowSkinFeedback($"¡{skin.displayName.ToUpperInvariant()} EQUIPADO!", ArixuThemeColors.ViceGreen);
+                RefreshSkinPreview();
+                return;
+            }
+
+            if (SkinUnlockManager.TryUnlockSkin(skin, out int missingBills))
+            {
+                equippedSkinIndex = viewedSkinIndex;
+                PlayerPrefs.SetInt(GameTagsAndLayers.PrefSelectedSkin, equippedSkinIndex);
+                PlayerPrefs.Save();
+                RefreshProgressTexts();
+                ShowSkinFeedback($"¡DESBLOQUEADO Y EQUIPADO! (-${skin.unlockCostBills})", ArixuThemeColors.ArcadeGold);
+                RefreshSkinPreview();
+            }
+            else
+            {
+                ShowSkinFeedback($"¡FALTAN ${missingBills} BILLETES EN TU BANCO!", ArixuThemeColors.DangerCrimson);
+            }
+        }
+
+        private void ShowSkinFeedback(string msg, Color color)
+        {
+            if (skinFeedbackText == null) return;
+            skinFeedbackText.text = msg;
+            skinFeedbackText.color = color;
+            feedbackTimer = 2.6f;
         }
 
         private void RefreshSkinPreview()
         {
             if (availableSkins == null || availableSkins.Count == 0) return;
-            selectedSkinIndex = Mathf.Clamp(selectedSkinIndex, 0, availableSkins.Count - 1);
-            CharacterSkinConfig skin = availableSkins[selectedSkinIndex];
+            viewedSkinIndex = Mathf.Clamp(viewedSkinIndex, 0, availableSkins.Count - 1);
+            CharacterSkinConfig skin = availableSkins[viewedSkinIndex];
             if (skin == null) return;
+
+            bool unlocked = SkinUnlockManager.IsSkinUnlocked(skin);
+            bool equipped = unlocked && (viewedSkinIndex == equippedSkinIndex);
 
             if (skinPreviewImage != null)
             {
                 Sprite s = skin.previewSprite != null ? skin.previewSprite : skin.idleSprite;
                 if (s != null) skinPreviewImage.sprite = s;
+                skinPreviewImage.color = unlocked ? Color.white : new Color(0.45f, 0.48f, 0.62f, 0.85f);
             }
 
             if (skinNameText != null)
             {
-                skinNameText.text = $"ESTILO {selectedSkinIndex + 1}/{availableSkins.Count}: {skin.displayName.ToUpperInvariant()}";
+                string lockTag = unlocked ? string.Empty : $"  [BLOQUEADO · ${skin.unlockCostBills}]";
+                skinNameText.text = $"ESTILO {viewedSkinIndex + 1}/{availableSkins.Count}: {skin.displayName.ToUpperInvariant()}{lockTag}";
+                skinNameText.color = unlocked ? ArixuThemeColors.NeonCyan : ArixuThemeColors.ArcadeGold;
+            }
+
+            if (skinActionButtonLabel != null && skinActionButtonBg != null)
+            {
+                if (!unlocked)
+                {
+                    skinActionButtonLabel.text = $"DESBLOQUEAR (${skin.unlockCostBills})";
+                    skinActionButtonLabel.color = ArixuThemeColors.PanelBase;
+                    skinActionButtonBg.color = ArixuThemeColors.ArcadeGold;
+                }
+                else if (equipped)
+                {
+                    skinActionButtonLabel.text = "EQUIPADO";
+                    skinActionButtonLabel.color = ArixuThemeColors.PanelBase;
+                    skinActionButtonBg.color = ArixuThemeColors.ViceGreen;
+                }
+                else
+                {
+                    skinActionButtonLabel.text = "EQUIPAR";
+                    skinActionButtonLabel.color = ArixuThemeColors.PanelBase;
+                    skinActionButtonBg.color = ArixuThemeColors.NeonCyan;
+                }
             }
         }
 

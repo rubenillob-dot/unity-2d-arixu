@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
+using TMPro;
 using Arixu.Core;
 using Arixu.Data;
 using Arixu.Player;
@@ -20,16 +21,16 @@ namespace Arixu.UI
         [SerializeField] private Sprite heartEmptySprite;
 
         [Header("Textos Principales")]
-        [SerializeField] private Text scoreText;
-        [SerializeField] private Text highScoreText;
-        [SerializeField] private Text billsText;
-        [SerializeField] private Text levelText;
-        [SerializeField] private Text banStatusText;
+        [SerializeField] private TMP_Text scoreText;
+        [SerializeField] private TMP_Text highScoreText;
+        [SerializeField] private TMP_Text billsText;
+        [SerializeField] private TMP_Text levelText;
+        [SerializeField] private TMP_Text banStatusText;
         [SerializeField] private Image activeWeaponIcon;
 
         [Header("Barra de Jefe")]
         [SerializeField] private GameObject bossBarRoot;
-        [SerializeField] private Text bossNameText;
+        [SerializeField] private TMP_Text bossNameText;
         [SerializeField] private Slider bossHealthSlider;
 
         [Header("Barras de Progreso y Botones HUD")]
@@ -40,16 +41,16 @@ namespace Arixu.UI
 
         [Header("Panel: Nivel Superado / Victoria")]
         [SerializeField] private GameObject levelCompletePanel;
-        [SerializeField] private Text levelCompleteTitleText;
+        [SerializeField] private TMP_Text levelCompleteTitleText;
         [SerializeField] private Button nextLevelButton;
-        [SerializeField] private Text nextLevelButtonLabel;
+        [SerializeField] private TMP_Text nextLevelButtonLabel;
         [SerializeField] private Button levelCompleteMenuButton;
 
         [Header("Panel: Pausa y Ajustes")]
         [SerializeField] private GameObject pausePanel;
         [SerializeField] private Button resumeButton;
         [SerializeField] private Button pauseChangeSkinButton;
-        [SerializeField] private Text pauseSkinButtonLabel;
+        [SerializeField] private TMP_Text pauseSkinButtonLabel;
         [SerializeField] private Button pauseSettingsButton;
         [SerializeField] private Button pauseRetryButton;
         [SerializeField] private Button pauseMenuButton;
@@ -57,7 +58,7 @@ namespace Arixu.UI
 
         [Header("Panel: Game Over (Fallback en escena)")]
         [SerializeField] private GameObject gameOverPanel;
-        [SerializeField] private Text gameOverSummaryText;
+        [SerializeField] private TMP_Text gameOverSummaryText;
         [SerializeField] private Button gameOverRetryButton;
         [SerializeField] private Button gameOverMenuButton;
 
@@ -348,8 +349,8 @@ namespace Arixu.UI
             if (banStatusText != null)
             {
                 banStatusText.text = readyProgress >= 0.99f
-                    ? $"[ESPACIO] PALA · [J] {currentWeaponName}"
-                    : $"[ESPACIO] PALA · RECARGANDO...";
+                    ? $"[ESPACIO] PALA · [B] {currentWeaponName}"
+                    : $"[ESPACIO] PALA · [B] RECARGANDO...";
             }
         }
 

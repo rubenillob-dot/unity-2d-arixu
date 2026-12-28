@@ -247,10 +247,10 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: c09573e555ea05d429a97ef21b514f66, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Arixu.Player.PadelSwingHitbox2D
-  swingOffset: {x: 0.85, y: 0.35}
-  swingRadius: 1.95
-  activeDuration: 0.19
-  parryLaunchSpeed: 14.5
+  swingOffset: {x: 0.85, y: 0.45}
+  swingRadius: 2.15
+  activeDuration: 0.2
+  parryLaunchSpeed: 16.5
   arcPrimaryColor: {r: 0, g: 0.9, b: 1, a: 0.92}
   arcHitFlashColor: {r: 1, g: 0.18, b: 0.58, a: 1}
 --- !u!114 &8737703451463786682

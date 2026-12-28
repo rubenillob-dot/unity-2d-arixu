@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Arixu.Data.CharacterSkinConfig
   skinId: gym_negro
   displayName: Gym Negro & Azul
-  unlockCostBills: 0
+  unlockCostBills: 120
   previewSprite: {fileID: 21300000, guid: d270a19d8a26f550cb5cc71b1abf78fc, type: 3}
   idleSprite: {fileID: 21300000, guid: d270a19d8a26f550cb5cc71b1abf78fc, type: 3}
   walkSprites:

@@ -1,6 +1,6 @@
 using System.Collections;
 using UnityEngine;
-using UnityEngine.UI;
+using TMPro;
 using Arixu.Core;
 using Arixu.Data;
 
@@ -14,7 +14,7 @@ namespace Arixu.UI
     {
         [Header("Referencias UI")]
         [SerializeField] private GameObject countdownRoot;
-        [SerializeField] private Text countdownText;
+        [SerializeField] private TMP_Text countdownText;
 
         [Header("Duraciones (ajustables en el Inspector)")]
         [Tooltip("Segundos que permanece cada número (3, 2, 1).")]

@@ -1,6 +1,7 @@
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
+using TMPro;
 using Arixu.Core;
 
 namespace Arixu.UI
@@ -12,9 +13,9 @@ namespace Arixu.UI
     public class GameOverController : MonoBehaviour
     {
         [Header("Referencias UI")]
-        [SerializeField] private Text finalScoreText;
-        [SerializeField] private Text highScoreText;
-        [SerializeField] private Text levelReachedText;
+        [SerializeField] private TMP_Text finalScoreText;
+        [SerializeField] private TMP_Text highScoreText;
+        [SerializeField] private TMP_Text levelReachedText;
         [SerializeField] private GameObject newRecordBadge;
         [SerializeField] private Button retryButton;
         [SerializeField] private Button settingsButton;

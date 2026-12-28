@@ -1,5 +1,6 @@
 using UnityEngine;
 using UnityEngine.UI;
+using TMPro;
 using Arixu.Core;
 
 namespace Arixu.UI
@@ -16,13 +17,13 @@ namespace Arixu.UI
 
         [Header("Controles de Audio (PlayerPrefs)")]
         [SerializeField] private Slider volumeSlider;
-        [SerializeField] private Text volumeValueText;
+        [SerializeField] private TMP_Text volumeValueText;
         [SerializeField] private Button muteToggleButton;
-        [SerializeField] private Text muteButtonLabel;
+        [SerializeField] private TMP_Text muteButtonLabel;
         [SerializeField] private Image muteButtonBackground;
 
         [Header("Guía de Controles y Cierre")]
-        [SerializeField] private Text controlsExplanationText;
+        [SerializeField] private TMP_Text controlsExplanationText;
         [SerializeField] private Button closeButton;
 
         [Header("Colores Botón Mute")]
@@ -33,11 +34,11 @@ namespace Arixu.UI
             "CONTROLES EN PC:\n" +
             "• Mover: A / D  o  Flechas (← / →)\n" +
             "• Saltar: Flecha Arriba (↑)  o  W\n" +
-            "• Golpear / Desviar bombas con pala: ESPACIO\n" +
-            "• Agacharse (esquivar): S  o  Flecha Abajo (↓)\n" +
-            "• Lanzar arma: J / Shift / Click  |  Cambiar arma: Q / E o 1-5  |  Estilo: C  |  Pausa: P / Esc\n\n" +
+            "• Golpear / Desviar bombas (Pala / Gym): ESPACIO\n" +
+            "• Lanzar BAN / Arma: B   |   Agacharse: S / ↓\n" +
+            "• Cambiar arma: Q / E o 1-5   |   Estilo: C   |   Pausa: P / Esc\n\n" +
             "CONTROLES EN ANDROID (TÁCTIL):\n" +
-            "• Izq / Der / Bajar (abajo-izq) · Saltar / Atacar (Pala + Arma) / Arma (abajo-der) · Pausa (||)";
+            "• Izq / Der / Bajar (abajo-izq) · Saltar / BAN! (Golpe+Lanzar) / Arma (abajo-der) · Pausa (||)";
 
         private bool suppressSliderCallback;
 

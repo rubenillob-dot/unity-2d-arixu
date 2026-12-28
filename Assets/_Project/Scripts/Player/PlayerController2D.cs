@@ -378,32 +378,22 @@ namespace Arixu.Player
 
         private void HandleSpecialAttack()
         {
-            // 1. Golpe / Parry cuerpo a cuerpo con pala de pádel (ESPACIO en PC)
+            // 1. Golpe / Parry cuerpo a cuerpo con pala de pádel o arma de gym (ESPACIO en PC)
             if (Input.GetKeyDown(KeyCode.Space))
             {
                 TriggerMeleeSwing();
             }
 
-            // 2. Lanzar arma a distancia (J/K/Z/X/Shift/Click en PC o botón táctil en Android)
-            bool pointerOverUi = EventSystem.current != null && EventSystem.current.IsPointerOverGameObject();
-            bool desktopMouseAttack = !Application.isMobilePlatform && !pointerOverUi && Input.GetMouseButtonDown(0);
+            // 2. Lanzar BAN / Arma a distancia (tecla B en PC o botón táctil BAN! en Android)
             bool touchAttack = MobileInputBridge.Instance != null && MobileInputBridge.Instance.ConsumeAttackDown();
-
             if (touchAttack)
             {
-                // En Android el botón de ataque también hace barrido parry para desviar bombas cercanas
+                // En Android el botón táctil BAN! también ejecuta barrido parry si hay bombas o jefe cerca
                 TriggerMeleeSwing();
             }
 
-            bool rangedPressed = Input.GetKeyDown(KeyCode.J)
-                || Input.GetKeyDown(KeyCode.K)
-                || Input.GetKeyDown(KeyCode.Z)
-                || Input.GetKeyDown(KeyCode.X)
-                || Input.GetKeyDown(KeyCode.LeftShift)
-                || desktopMouseAttack
-                || touchAttack;
-
-            if (!rangedPressed || attackCooldownTimer > 0f) return;
+            bool banPressed = Input.GetKeyDown(KeyCode.B) || touchAttack;
+            if (!banPressed || attackCooldownTimer > 0f) return;
             TriggerBanAttack();
         }
 
@@ -417,9 +407,10 @@ namespace Arixu.Player
             // Impulso visual de bateo / swing arcade
             transform.localScale = new Vector3(baseScale.x * 1.18f, baseScale.y * 0.9f, baseScale.z);
 
+            int meleeDmg = CurrentWeapon != null ? Mathf.Max(1, CurrentWeapon.damage) : 1;
             if (swingHitbox != null)
             {
-                swingHitbox.ExecuteSwing(FacingDirection, this);
+                swingHitbox.ExecuteSwing(FacingDirection, this, meleeDmg);
             }
 
             PlaySfx(attackSfx);

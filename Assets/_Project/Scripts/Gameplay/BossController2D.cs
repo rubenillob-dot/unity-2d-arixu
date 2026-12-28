@@ -23,8 +23,16 @@ namespace Arixu.Gameplay
 
         [Header("Zona de Movimiento Horizontal (Izquierda <-> Derecha)")]
         [SerializeField] private float arenaHalfWidth = 6.4f;
-        [SerializeField] private float hoverBaseY = 1.95f;
+        [SerializeField] private float hoverBaseY = 1.65f;
         [SerializeField] private float entryOffsetOutsideLeft = 2.4f;
+
+        [Header("Audio de Impacto y Derrota (Opcionales)")]
+        [SerializeField] private AudioClip hitSfx;
+        [SerializeField] private AudioClip defeatSfx;
+
+        private static AudioClip proceduralHitClip;
+        private static AudioClip proceduralDefeatClip;
+        private Vector3 baseBossScale = Vector3.one;
 
         private BossConfig config;
         private SpriteRenderer sr;
@@ -89,7 +97,8 @@ namespace Arixu.Gameplay
                 {
                     float maxDim = Mathf.Max(sr.sprite.bounds.size.x, sr.sprite.bounds.size.y);
                     float scale = config.bossScale / maxDim;
-                    transform.localScale = new Vector3(scale, scale, 1f);
+                    baseBossScale = new Vector3(scale, scale, 1f);
+                    transform.localScale = baseBossScale;
                 }
             }
 
@@ -292,12 +301,16 @@ namespace Arixu.Gameplay
 
         public void TakeDamage(int damage)
         {
-            if (isEntering || currentHealth <= 0) return;
+            if (currentHealth <= 0) return;
 
             currentHealth = Mathf.Max(0, currentHealth - Mathf.Max(1, damage));
             GameManager.Instance?.NotifyBossHealthChanged(config, currentHealth, maxHealth);
 
-            SimpleParticleBurst.Spawn(transform.position, new Color(1f, 0.85f, 0.2f), 10, 4.8f, 0.35f);
+            // Feedback visual, partículas, screen shake suave y sonido inmediato
+            SimpleParticleBurst.Spawn(transform.position, new Color(1f, 0.85f, 0.1f), 12, 5.2f, 0.35f);
+            SimpleParticleBurst.Spawn(transform.position, new Color(1f, 0.18f, 0.58f), 8, 4.4f, 0.3f);
+            if (CameraShake2D.Instance != null) CameraShake2D.Instance.Shake(0.11f, 0.13f);
+            PlayBossSfx(hitSfx != null ? hitSfx : GetProceduralHitClip(), 0.75f);
 
             // Si es la Mega-Llama, suelta un billete extra al recibir golpes
             if (config != null && config.attackPattern == BossAttackPattern.PinataChaosBounce && bonusBillPrefab != null && Random.value < 0.45f)
@@ -311,7 +324,7 @@ namespace Arixu.Gameplay
             {
                 isEnraged = true;
                 SimpleParticleBurst.Spawn(transform.position, new Color(1f, 0.2f, 0.35f), 20, 6f, 0.5f);
-                if (CameraShake2D.Instance != null) CameraShake2D.Instance.Shake(0.25f, 0.22f);
+                if (CameraShake2D.Instance != null) CameraShake2D.Instance.Shake(0.24f, 0.2f);
             }
 
             if (hitFlashRoutine != null) StopCoroutine(hitFlashRoutine);
@@ -325,10 +338,17 @@ namespace Arixu.Gameplay
 
         private IEnumerator HitFlashRoutine()
         {
-            if (sr != null) sr.color = Color.white * 1.4f;
-            yield return new WaitForSeconds(0.08f);
             if (sr != null)
             {
+                // Destello blanco brillante -> rojo impacto -> color base/rabia + retroceso squash
+                sr.color = Color.white;
+                transform.localScale = new Vector3(baseBossScale.x * 1.12f, baseBossScale.y * 0.88f, baseBossScale.z);
+                yield return new WaitForSeconds(0.055f);
+
+                sr.color = new Color(1f, 0.22f, 0.32f);
+                transform.localScale = baseBossScale;
+                yield return new WaitForSeconds(0.085f);
+
                 Color baseCol = config != null ? (isEnraged ? config.enrageTint : config.bossTint) : Color.white;
                 sr.color = baseCol;
             }
@@ -336,6 +356,7 @@ namespace Arixu.Gameplay
 
         private void DefeatBoss()
         {
+            PlayBossSfx(defeatSfx != null ? defeatSfx : GetProceduralDefeatClip(), 0.9f);
             SimpleParticleBurst.Spawn(transform.position, new Color(1f, 0.82f, 0.15f), 32, 7.2f, 0.7f);
             SimpleParticleBurst.Spawn(transform.position, new Color(0.95f, 0.25f, 0.65f), 24, 6.2f, 0.65f);
             if (CameraShake2D.Instance != null) CameraShake2D.Instance.Shake(0.4f, 0.35f);
@@ -365,6 +386,48 @@ namespace Arixu.Gameplay
             {
                 player.TakeDamage(1);
             }
+        }
+
+        private void PlayBossSfx(AudioClip clip, float volume)
+        {
+            if (clip == null) return;
+            AudioSource.PlayClipAtPoint(clip, transform.position, volume);
+        }
+
+        private static AudioClip GetProceduralHitClip()
+        {
+            if (proceduralHitClip != null) return proceduralHitClip;
+            const int sampleRate = 22050;
+            const int length = sampleRate / 10; // 0.10s golpe arcade seco
+            float[] data = new float[length];
+            for (int i = 0; i < length; i++)
+            {
+                float t = (float)i / length;
+                float freq = Mathf.Lerp(420f, 130f, t);
+                data[i] = Mathf.Sin(2f * Mathf.PI * freq * (i / (float)sampleRate)) * (1f - t) * 0.45f;
+            }
+            proceduralHitClip = AudioClip.Create("BossHitRetroSFX", length, 1, sampleRate, false);
+            proceduralHitClip.SetData(data, 0);
+            return proceduralHitClip;
+        }
+
+        private static AudioClip GetProceduralDefeatClip()
+        {
+            if (proceduralDefeatClip != null) return proceduralDefeatClip;
+            const int sampleRate = 22050;
+            const int length = sampleRate / 3; // 0.33s explosión arcade
+            float[] data = new float[length];
+            for (int i = 0; i < length; i++)
+            {
+                float t = (float)i / length;
+                float freq = Mathf.Lerp(260f, 55f, t);
+                float tone = Mathf.Sin(2f * Mathf.PI * freq * (i / (float)sampleRate));
+                float noise = (Random.value * 2f - 1f) * 0.35f;
+                data[i] = (tone * 0.65f + noise) * (1f - t) * 0.5f;
+            }
+            proceduralDefeatClip = AudioClip.Create("BossDefeatRetroSFX", length, 1, sampleRate, false);
+            proceduralDefeatClip.SetData(data, 0);
+            return proceduralDefeatClip;
         }
     }
 }

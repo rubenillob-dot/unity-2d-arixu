@@ -270,6 +270,18 @@ namespace Arixu.Core
             OnBillsChanged?.Invoke(CurrentRunBills, TotalBankBills);
         }
 
+        public bool TrySpendBills(int cost)
+        {
+            if (cost <= 0) return true;
+            if (TotalBankBills < cost) return false;
+
+            TotalBankBills -= cost;
+            PlayerPrefs.SetInt(GameTagsAndLayers.PrefTotalBills, TotalBankBills);
+            PlayerPrefs.Save();
+            OnBillsChanged?.Invoke(CurrentRunBills, TotalBankBills);
+            return true;
+        }
+
         private void HandleLevelGoalReached()
         {
             LevelConfig cfg = CurrentLevelConfig;

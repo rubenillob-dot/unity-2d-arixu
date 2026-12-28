@@ -54,8 +54,12 @@ namespace Arixu.Player
         {
             if (availableSkins != null && availableSkins.Count > 0)
             {
-                int savedSkin = PlayerPrefs.GetInt(GameTagsAndLayers.PrefSelectedSkin, 0);
-                SelectSkin(Mathf.Clamp(savedSkin, 0, availableSkins.Count - 1), savePref: false);
+                int savedSkin = Mathf.Clamp(PlayerPrefs.GetInt(GameTagsAndLayers.PrefSelectedSkin, 0), 0, availableSkins.Count - 1);
+                if (!SkinUnlockManager.IsSkinUnlocked(availableSkins[savedSkin]))
+                {
+                    savedSkin = 0;
+                }
+                SelectSkin(savedSkin, savePref: false);
             }
         }
 
@@ -77,13 +81,22 @@ namespace Arixu.Player
         public void CycleSkin(int step = 1)
         {
             if (availableSkins == null || availableSkins.Count <= 1) return;
-            int next = (CurrentSkinIndex + step + availableSkins.Count * 4) % availableSkins.Count;
-            SelectSkin(next, savePref: true);
+            int count = availableSkins.Count;
+            for (int attempt = 1; attempt <= count; attempt++)
+            {
+                int candidate = (CurrentSkinIndex + step * attempt + count * 4) % count;
+                if (SkinUnlockManager.IsSkinUnlocked(availableSkins[candidate]))
+                {
+                    SelectSkin(candidate, savePref: true);
+                    return;
+                }
+            }
         }
 
         public void SelectSkin(int index, bool savePref = true)
         {
             if (availableSkins == null || index < 0 || index >= availableSkins.Count) return;
+            if (!SkinUnlockManager.IsSkinUnlocked(availableSkins[index])) return;
 
             CurrentSkinIndex = index;
             if (savePref)

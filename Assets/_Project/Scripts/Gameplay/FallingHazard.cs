@@ -61,7 +61,7 @@ namespace Arixu.Gameplay
                 transform.position += (Vector3)(parriedVelocity * Time.deltaTime);
                 transform.Rotate(0f, 0f, -920f * Time.deltaTime);
                 parriedTimer += Time.deltaTime;
-                if (parriedTimer >= 0.85f || transform.position.y > 7.5f || Mathf.Abs(transform.position.x) > 13f)
+                if (parriedTimer >= 1.45f || transform.position.y > 7.5f || Mathf.Abs(transform.position.x) > 13f)
                 {
                     SimpleParticleBurst.Spawn(transform.position, new Color(1f, 0.84f, 0.04f), 14, 5.2f, 0.35f);
                     Destroy(gameObject);

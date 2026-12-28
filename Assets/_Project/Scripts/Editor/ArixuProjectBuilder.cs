@@ -5,7 +5,9 @@ using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.SceneManagement;
+using UnityEngine.TextCore.LowLevel;
 using UnityEngine.UI;
+using TMPro;
 using Arixu.Core;
 using Arixu.Data;
 using Arixu.Gameplay;
@@ -27,6 +29,10 @@ namespace Arixu.EditorTools
         private const string WeaponsFolder = "Assets/_Project/ScriptableObjects/Weapons";
         private const string BossesFolder = "Assets/_Project/ScriptableObjects/Bosses";
         private const string SkinsFolder = "Assets/_Project/ScriptableObjects/Skins";
+        private const string FontsFolder = "Assets/_Project/UI/Fonts";
+        private const string SourceTtfPath = "Assets/_Project/UI/Fonts/Inter-SemiBold.ttf";
+        private const string TmpFontAssetPath = "Assets/_Project/UI/Fonts/Arixu_InterSemiBold_SDF.asset";
+        private static TMP_FontAsset cachedTmpFont;
 
         private struct PrefabBundle
         {
@@ -50,11 +56,13 @@ namespace Arixu.EditorTools
             EnsureFolderExists(WeaponsFolder);
             EnsureFolderExists(BossesFolder);
             EnsureFolderExists(SkinsFolder);
+            EnsureFolderExists(FontsFolder);
 
             ConfigurePlayerSettings();
             ArixuAndroidBuildTools.ConfigureAndroidSettings();
             EnsureTagsAndLayers();
             ConfigurePhysics2DMatrix();
+            EnsureCrispTmpFontAsset();
 
             ArtAssetRegistry art = ArixuIncomingArtImporter.SyncIncomingArt(false);
             List<CharacterSkinConfig> skins = BuildOrUpdateSkinConfigs(art);
@@ -83,7 +91,7 @@ namespace Arixu.EditorTools
 
             // Dejar MainMenu.unity abierta como escena inicial garantizada
             EditorSceneManager.OpenScene(mainMenuPath, OpenSceneMode.Single);
-            Debug.Log("[Arixu Builder] ¡Proyecto actualizado! MainMenu como inicio, paleta neón ImArixu unificada, SafeArea en todas las escenas, 3 niveles (10/20/30 HP) y AudioManager persistente.");
+            Debug.Log("[Arixu Builder] ¡Proyecto actualizado! Combate jefes (pala/BAN/parry), tecla BAN=B, tienda de estilos con billetes ($0/$50/$120) y tipografía TextMeshPro SDF 2048x2048.");
         }
 
         [MenuItem("Tools/Arixu/3. Rebuild GameScene Only", false, 30)]
@@ -92,8 +100,10 @@ namespace Arixu.EditorTools
             EnsureFolderExists(WeaponsFolder);
             EnsureFolderExists(BossesFolder);
             EnsureFolderExists(SkinsFolder);
+            EnsureFolderExists(FontsFolder);
             EnsureTagsAndLayers();
             ConfigurePhysics2DMatrix();
+            EnsureCrispTmpFontAsset();
 
             ArtAssetRegistry art = ArixuIncomingArtImporter.SyncIncomingArt(false);
             List<CharacterSkinConfig> skins = BuildOrUpdateSkinConfigs(art);
@@ -234,13 +244,13 @@ namespace Arixu.EditorTools
                     art.skinPadelJump, art.skinPadelCrouch),
 
                 CreateOrUpdateSkin($"{SkinsFolder}/Skin_02_GymRosa.asset",
-                    "gym_rosa", "Gym Rosa & Azul", 0,
+                    "gym_rosa", "Gym Rosa & Azul", 50,
                     art.skinGymRosaIdle,
                     new[] { art.skinGymRosaWalk1, art.skinGymRosaWalk2 },
                     art.skinGymRosaJump, art.skinGymRosaCrouch),
 
                 CreateOrUpdateSkin($"{SkinsFolder}/Skin_03_GymNegro.asset",
-                    "gym_negro", "Gym Negro & Azul", 0,
+                    "gym_negro", "Gym Negro & Azul", 120,
                     art.skinGymNegroIdle,
                     new[] { art.skinGymNegroWalk1, art.skinGymNegroWalk2 },
                     art.skinGymNegroJump, art.skinGymNegroCrouch)
@@ -622,13 +632,13 @@ namespace Arixu.EditorTools
             bossProjGo.AddComponent<BossProjectile2D>();
             bundle.BossProjectile = SaveAndDestroyTempPrefab(bossProjGo, $"{PrefabsFolder}/Boss_Projectile.prefab").GetComponent<BossProjectile2D>();
 
-            // 9. Jefe Modular (configurado al vuelo con BossConfig)
+            // 9. Jefe Modular (configurado al vuelo con BossConfig; hitbox amplio y fiable para pala, BAN y parry)
             GameObject bossGo = CreateSpriteObject("Boss_Modular", art.bossAeroBus, GameTagsAndLayers.SortingGameplay, 9, 2.2f);
             bossGo.tag = GameTagsAndLayers.TagBoss;
             SetLayerSafe(bossGo, GameTagsAndLayers.LayerFlyingEnemy);
             BoxCollider2D bossCol = bossGo.AddComponent<BoxCollider2D>();
             bossCol.isTrigger = true;
-            bossCol.size = new Vector2(1.9f, 1.35f);
+            bossCol.size = new Vector2(2.3f, 1.55f);
             bossGo.AddComponent<BossController2D>();
             bundle.Boss = SaveAndDestroyTempPrefab(bossGo, $"{PrefabsFolder}/Boss_Modular.prefab").GetComponent<BossController2D>();
 
@@ -684,6 +694,7 @@ namespace Arixu.EditorTools
             art = LoadArtFromDisk();
             levels = LoadLevelsFromDisk();
             skins = LoadSkinsFromDisk();
+            cachedTmpFont = LoadTmpFontFromDisk();
 
             CreateMainCamera();
             CreateEventSystem();
@@ -718,7 +729,7 @@ namespace Arixu.EditorTools
                 new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f),
                 new Vector2(0f, -14f), new Vector2(-64f, 54f), ArixuThemeColors.WithAlpha(ArixuThemeColors.TopHudGlass, 0.58f));
             AddNeonBorder(headerBar.gameObject, ArixuThemeColors.WithAlpha(ArixuThemeColors.ArcadeGold, 0.8f), 2f);
-            Text highScoreTxt = CreateText(headerBar, "HighScoreText", "RÉCORD: 0   |   MEJOR NIVEL: 1/3   |   BANCO: $0",
+            TMP_Text highScoreTxt = CreateText(headerBar, "HighScoreText", "RÉCORD: 0   |   MEJOR NIVEL: 1/3   |   BANCO: $0",
                 25, FontStyle.Bold, ArixuThemeColors.ArcadeGold, Vector2.zero, new Vector2(1420f, 44f));
 
             // ZONA IZQUIERDA (sin caja opaca: el logo oficial flota limpio sobre el cielo y las pistas)
@@ -729,11 +740,10 @@ namespace Arixu.EditorTools
                 logoImg.preserveAspect = true;
                 logoImg.gameObject.AddComponent<ArixuMenuCharacterFloat>();
             }
-            Text titleTxt = CreateText(safeRoot, "TitleText", "UNITY 2D\nARIXU", 56, FontStyle.Bold, ArixuThemeColors.TextPrimary, new Vector2(-590f, -110f), new Vector2(440f, 136f));
-            Outline titleOutline = titleTxt.gameObject.AddComponent<Outline>();
-            titleOutline.effectColor = ArixuThemeColors.ElectricMagenta;
-            titleOutline.effectDistance = new Vector2(3.5f, -3.5f);
-            CreateText(safeRoot, "SubtitleText", "ARCADE EDITION · ANDROID & PC", 20, FontStyle.Bold, ArixuThemeColors.NeonCyan, new Vector2(-590f, -198f), new Vector2(440f, 36f));
+            TextMeshProUGUI titleTxt = CreateText(safeRoot, "TitleText", "UNITY 2D\nARIXU", 58, FontStyle.Bold, ArixuThemeColors.TextPrimary, new Vector2(-590f, -110f), new Vector2(460f, 140f));
+            titleTxt.enableVertexGradient = true;
+            titleTxt.colorGradient = new VertexGradient(ArixuThemeColors.TextPrimary, ArixuThemeColors.TextPrimary, ArixuThemeColors.NeonCyan, ArixuThemeColors.ElectricMagenta);
+            CreateText(safeRoot, "SubtitleText", "ARCADE EDITION · ANDROID & PC", 20, FontStyle.Bold, ArixuThemeColors.NeonCyan, new Vector2(-590f, -198f), new Vector2(460f, 36f));
 
             // ZONA CENTRAL COMPACTA Y SEMITRANSPARENTE (44% opacidad, elevada para dejar ver la pista abajo)
             RectTransform buttonsPanel = CreatePanel(safeRoot, "MainButtonsPanel", new Vector2(486f, 504f), ArixuThemeColors.WithAlpha(ArixuThemeColors.PanelBase, 0.44f));
@@ -748,7 +758,7 @@ namespace Arixu.EditorTools
 
             Button audioBtn = CreateThemedButton(buttonsPanel, "AudioButton", "AUDIO: 85%", new Vector2(-112f, 2f), new Vector2(212f, 64f),
                 ArixuThemeColors.ViceGreen, ArixuThemeColors.PanelBase, ArixuThemeColors.TextPrimary, 22);
-            Text audioBtnLabel = audioBtn.GetComponentInChildren<Text>();
+            TMP_Text audioBtnLabel = audioBtn.GetComponentInChildren<TMP_Text>();
 
             Button settingsBtn = CreateThemedButton(buttonsPanel, "SettingsButton", "AJUSTES", new Vector2(112f, 2f), new Vector2(212f, 64f),
                 ArixuThemeColors.NeonPurple, ArixuThemeColors.TextPrimary, ArixuThemeColors.NeonCyan, 24);
@@ -759,15 +769,15 @@ namespace Arixu.EditorTools
             Button quitBtn = CreateThemedButton(buttonsPanel, "QuitButton", "SALIR", new Vector2(0f, -172f), new Vector2(260f, 54f),
                 ArixuThemeColors.WithAlpha(ArixuThemeColors.ButtonNeutral, 0.82f), ArixuThemeColors.TextSecondary, ArixuThemeColors.WithAlpha(ArixuThemeColors.NeonCyan, 0.6f), 22);
 
-            // ZONA DERECHA COMPACTA Y SEMITRANSPARENTE (48% opacidad, dejando visible el club de pádel debajo)
-            RectTransform skinBox = CreatePanel(safeRoot, "SkinSelectorBox", new Vector2(390f, 494f), ArixuThemeColors.WithAlpha(ArixuThemeColors.SubPanel, 0.48f));
+            // ZONA DERECHA COMPACTA Y SEMITRANSPARENTE (48% opacidad): Tienda + Selector de Estilos de ImArixu
+            RectTransform skinBox = CreatePanel(safeRoot, "SkinSelectorBox", new Vector2(400f, 514f), ArixuThemeColors.WithAlpha(ArixuThemeColors.SubPanel, 0.48f));
             skinBox.anchoredPosition = new Vector2(595f, 65f);
             AddNeonBorder(skinBox.gameObject, ArixuThemeColors.WithAlpha(ArixuThemeColors.ElectricMagenta, 0.92f), 2.5f);
 
-            Text skinNameTxt = CreateText(skinBox, "SkinNameText", "ESTILO 1/3: MONO PÁDEL", 21, FontStyle.Bold, ArixuThemeColors.NeonCyan, new Vector2(0f, 208f), new Vector2(360f, 40f));
+            TMP_Text skinNameTxt = CreateText(skinBox, "SkinNameText", "ESTILO 1/3: MONO PÁDEL", 20, FontStyle.Bold, ArixuThemeColors.NeonCyan, new Vector2(0f, 220f), new Vector2(372f, 38f));
 
             Sprite initialSkinSprite = art.skinPadelIdle != null ? art.skinPadelIdle : art.playerImArixu;
-            Image skinPreviewImg = CreateUiImage(skinBox, "SkinPreviewImage", initialSkinSprite, new Vector2(0f, -6f), new Vector2(275f, 330f));
+            Image skinPreviewImg = CreateUiImage(skinBox, "SkinPreviewImage", initialSkinSprite, new Vector2(0f, 34f), new Vector2(250f, 286f));
             skinPreviewImg.preserveAspect = true;
             ArixuMenuCharacterFloat charFloat = skinPreviewImg.gameObject.AddComponent<ArixuMenuCharacterFloat>();
             SerializedObject cfSo = new SerializedObject(charFloat);
@@ -775,11 +785,17 @@ namespace Arixu.EditorTools
             cfSo.FindProperty("floatAmplitude").floatValue = 7f;
             cfSo.ApplyModifiedPropertiesWithoutUndo();
 
-            Button prevSkinBtn = CreateThemedButton(skinBox, "PrevSkinButton", "<", new Vector2(-152f, -6f), new Vector2(58f, 70f),
+            Button prevSkinBtn = CreateThemedButton(skinBox, "PrevSkinButton", "<", new Vector2(-156f, 34f), new Vector2(56f, 68f),
                 ArixuThemeColors.NeonPurple, ArixuThemeColors.TextPrimary, ArixuThemeColors.NeonCyan, 30);
-            Button nextSkinBtn = CreateThemedButton(skinBox, "NextSkinButton", ">", new Vector2(152f, -6f), new Vector2(58f, 70f),
+            Button nextSkinBtn = CreateThemedButton(skinBox, "NextSkinButton", ">", new Vector2(156f, 34f), new Vector2(56f, 68f),
                 ArixuThemeColors.NeonPurple, ArixuThemeColors.TextPrimary, ArixuThemeColors.NeonCyan, 30);
-            CreateText(skinBox, "SkinTip", "Vestimenta (o pulsa C en partida)", 16, FontStyle.Normal, ArixuThemeColors.TextPrimary, new Vector2(0f, -214f), new Vector2(350f, 34f));
+
+            Button skinActionBtn = CreateThemedButton(skinBox, "SkinActionButton", "EQUIPADO", new Vector2(0f, -150f), new Vector2(332f, 56f),
+                ArixuThemeColors.ViceGreen, ArixuThemeColors.PanelBase, ArixuThemeColors.ArcadeGold, 22);
+            TMP_Text skinActionLabel = skinActionBtn.GetComponentInChildren<TMP_Text>();
+            Image skinActionBg = skinActionBtn.GetComponent<Image>();
+
+            TMP_Text skinFeedbackTxt = CreateText(skinBox, "SkinFeedbackText", "Desbloquea estilos con billetes ($)", 16, FontStyle.Bold, ArixuThemeColors.TextSecondary, new Vector2(0f, -214f), new Vector2(368f, 36f));
 
             // Barra inferior fina de controles (62% opacidad) sin tapar la pista
             RectTransform footerBar = CreateAnchoredPanel(safeRoot, "ControlsFooterBar",
@@ -787,7 +803,7 @@ namespace Arixu.EditorTools
                 new Vector2(0f, 12f), new Vector2(-64f, 46f), ArixuThemeColors.WithAlpha(ArixuThemeColors.TopHudGlass, 0.62f));
             AddNeonBorder(footerBar.gameObject, ArixuThemeColors.WithAlpha(ArixuThemeColors.NeonCyan, 0.55f), 1.5f);
             CreateText(footerBar, "ControlsHintText",
-                "PC: Mover (A/D o ←/→) · Saltar (↑ / W) · Golpear/Desviar bombas (ESPACIO) · Agachar (S/↓) · Lanzar (J) · Arma (Q/E)   |   ANDROID: Táctil",
+                "PC: Mover (A/D o ←/→) · Saltar (↑ / W) · Golpear/Pala (ESPACIO) · BAN (B) · Agachar (S/↓) · Arma (Q/E)   |   ANDROID: Táctil",
                 19, FontStyle.Bold, ArixuThemeColors.TextPrimary, Vector2.zero, new Vector2(1740f, 38f));
 
             // SUBPANEL 1: Selección de Niveles (1–3)
@@ -808,11 +824,11 @@ namespace Arixu.EditorTools
             RectTransform audioPanel = CreatePanel(safeRoot, "QuickAudioPanel", new Vector2(760f, 430f), ArixuThemeColors.PanelBase);
             AddNeonBorder(audioPanel.gameObject, ArixuThemeColors.ViceGreen, 3f);
             CreateText(audioPanel, "AudioTitle", "AUDIO RÁPIDO", 44, FontStyle.Bold, ArixuThemeColors.ViceGreen, new Vector2(0f, 150f), new Vector2(660f, 60f));
-            Text quickVolTxt = CreateText(audioPanel, "QuickVolumeText", "VOLUMEN: 85%", 28, FontStyle.Bold, ArixuThemeColors.ArcadeGold, new Vector2(0f, 65f), new Vector2(620f, 44f));
+            TMP_Text quickVolTxt = CreateText(audioPanel, "QuickVolumeText", "VOLUMEN: 85%", 28, FontStyle.Bold, ArixuThemeColors.ArcadeGold, new Vector2(0f, 65f), new Vector2(620f, 44f));
             Slider quickVolSlider = CreateInteractiveSlider(audioPanel, "QuickVolumeSlider", new Vector2(0f, 12f), new Vector2(580f, 34f));
             Button quickMuteBtn = CreateThemedButton(audioPanel, "QuickMuteButton", "MUTEAR SONIDO", new Vector2(0f, -68f), new Vector2(360f, 64f),
                 ArixuThemeColors.ViceGreen, ArixuThemeColors.PanelBase, ArixuThemeColors.TextPrimary, 26);
-            Text quickMuteLabel = quickMuteBtn.GetComponentInChildren<Text>();
+            TMP_Text quickMuteLabel = quickMuteBtn.GetComponentInChildren<TMP_Text>();
             Image quickMuteBg = quickMuteBtn.GetComponent<Image>();
             Button closeAudioBtn = CreateThemedButton(audioPanel, "CloseAudioButton", "VOLVER", new Vector2(0f, -155f), new Vector2(260f, 58f),
                 ArixuThemeColors.ButtonNeutral, ArixuThemeColors.TextPrimary, ArixuThemeColors.NeonCyan, 24);
@@ -825,9 +841,9 @@ namespace Arixu.EditorTools
             RectTransform creditsInner = CreatePanel(creditsPanel, "CreditsBox", new Vector2(780f, 290f), ArixuThemeColors.SubPanel);
             creditsInner.anchoredPosition = new Vector2(0f, 10f);
             AddNeonBorder(creditsInner.gameObject, ArixuThemeColors.WithAlpha(ArixuThemeColors.NeonCyan, 0.7f), 2f);
-            Text creditsSummaryTxt = CreateText(creditsInner, "CreditsSummaryText", "Cargando récord y créditos...",
+            TextMeshProUGUI creditsSummaryTxt = CreateText(creditsInner, "CreditsSummaryText", "Cargando récord y créditos...",
                 23, FontStyle.Normal, ArixuThemeColors.TextPrimary, Vector2.zero, new Vector2(730f, 260f));
-            creditsSummaryTxt.alignment = TextAnchor.MiddleLeft;
+            creditsSummaryTxt.alignment = TextAlignmentOptions.MidlineLeft;
             Button closeCreditsBtn = CreateThemedButton(creditsPanel, "CloseCreditsButton", "VOLVER", new Vector2(0f, -205f), new Vector2(300f, 64f),
                 ArixuThemeColors.NeonPurple, ArixuThemeColors.TextPrimary, ArixuThemeColors.ArcadeGold, 26);
             creditsPanel.gameObject.SetActive(false);
@@ -865,6 +881,10 @@ namespace Arixu.EditorTools
             so.FindProperty("skinNameText").objectReferenceValue = skinNameTxt;
             so.FindProperty("prevSkinButton").objectReferenceValue = prevSkinBtn;
             so.FindProperty("nextSkinButton").objectReferenceValue = nextSkinBtn;
+            so.FindProperty("skinActionButton").objectReferenceValue = skinActionBtn;
+            so.FindProperty("skinActionButtonLabel").objectReferenceValue = skinActionLabel;
+            so.FindProperty("skinActionButtonBg").objectReferenceValue = skinActionBg;
+            so.FindProperty("skinFeedbackText").objectReferenceValue = skinFeedbackTxt;
             SerializedProperty menuSkinsProp = so.FindProperty("availableSkins");
             menuSkinsProp.arraySize = skins.Count;
             for (int i = 0; i < skins.Count; i++)
@@ -880,6 +900,7 @@ namespace Arixu.EditorTools
         {
             Scene scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             art = LoadArtFromDisk();
+            cachedTmpFont = LoadTmpFontFromDisk();
 
             CreateMainCamera();
             CreateEventSystem();
@@ -903,9 +924,9 @@ namespace Arixu.EditorTools
             statsBox.anchoredPosition = new Vector2(0f, 12f);
             AddNeonBorder(statsBox.gameObject, ArixuThemeColors.WithAlpha(ArixuThemeColors.NeonCyan, 0.7f), 2f);
 
-            Text finalScoreTxt = CreateText(statsBox, "FinalScoreText", "PUNTUACIÓN FINAL: 0  |  +$ 0", 36, FontStyle.Bold, ArixuThemeColors.TextPrimary, new Vector2(0f, 54f), new Vector2(720f, 52f));
-            Text highScoreTxt = CreateText(statsBox, "HighScoreText", "RÉCORD: 0  |  BANCO: $0", 30, FontStyle.Bold, ArixuThemeColors.ArcadeGold, new Vector2(0f, 0f), new Vector2(720f, 46f));
-            Text levelTxt = CreateText(statsBox, "LevelReachedText", "NIVEL ALCANZADO: 1", 26, FontStyle.Bold, ArixuThemeColors.NeonCyan, new Vector2(0f, -52f), new Vector2(720f, 42f));
+            TMP_Text finalScoreTxt = CreateText(statsBox, "FinalScoreText", "PUNTUACIÓN FINAL: 0  |  +$ 0", 36, FontStyle.Bold, ArixuThemeColors.TextPrimary, new Vector2(0f, 54f), new Vector2(720f, 52f));
+            TMP_Text highScoreTxt = CreateText(statsBox, "HighScoreText", "RÉCORD: 0  |  BANCO: $0", 30, FontStyle.Bold, ArixuThemeColors.ArcadeGold, new Vector2(0f, 0f), new Vector2(720f, 46f));
+            TMP_Text levelTxt = CreateText(statsBox, "LevelReachedText", "NIVEL ALCANZADO: 1", 26, FontStyle.Bold, ArixuThemeColors.NeonCyan, new Vector2(0f, -52f), new Vector2(720f, 42f));
 
             Button retryBtn = CreateThemedButton(card, "RetryButton", "REINTENTAR", new Vector2(-190f, -165f), new Vector2(340f, 78f),
                 ArixuThemeColors.ElectricMagenta, ArixuThemeColors.TextPrimary, ArixuThemeColors.ArcadeGold, 30);
@@ -939,6 +960,7 @@ namespace Arixu.EditorTools
             art = LoadArtFromDisk();
             levels = LoadLevelsFromDisk();
             prefabs = LoadPrefabsFromDisk();
+            cachedTmpFont = LoadTmpFontFromDisk();
 
             CreateMainCamera();
             CreateEventSystem();
@@ -1046,27 +1068,27 @@ namespace Arixu.EditorTools
             }
 
             // Nivel y Barra de Progreso (centro)
-            Text levelTxt = CreateText(topBar, "LevelText", "NIVEL 1/3 · Directo Tranquilo", 30, FontStyle.Bold, ArixuThemeColors.TextPrimary, new Vector2(-30f, 22f), new Vector2(640f, 44f));
+            TMP_Text levelTxt = CreateText(topBar, "LevelText", "NIVEL 1/3 · Directo Tranquilo", 30, FontStyle.Bold, ArixuThemeColors.TextPrimary, new Vector2(-30f, 22f), new Vector2(640f, 44f));
             Slider progressSlider = CreateProgressSlider(topBar, "LevelProgressSlider", new Vector2(-30f, -24f), new Vector2(480f, 22f));
             progressSlider.fillRect.GetComponent<Image>().color = ArixuThemeColors.NeonCyan;
 
             // Puntos, Billetes ($) y Récord (derecha, dejando hueco para botón táctil de pausa)
-            Text scoreTxt = CreateText(topBar, "ScoreText", "PUNTOS: 0", 30, FontStyle.Bold, ArixuThemeColors.ArcadeGold, Vector2.zero, new Vector2(360f, 36f));
-            scoreTxt.alignment = TextAnchor.MiddleRight;
+            TextMeshProUGUI scoreTxt = CreateText(topBar, "ScoreText", "PUNTOS: 0", 30, FontStyle.Bold, ArixuThemeColors.ArcadeGold, Vector2.zero, new Vector2(360f, 36f));
+            scoreTxt.alignment = TextAlignmentOptions.MidlineRight;
             scoreTxt.rectTransform.anchorMin = new Vector2(1f, 0.5f);
             scoreTxt.rectTransform.anchorMax = new Vector2(1f, 0.5f);
             scoreTxt.rectTransform.pivot = new Vector2(1f, 0.5f);
             scoreTxt.rectTransform.anchoredPosition = new Vector2(-124f, 34f);
 
-            Text billsTxt = CreateText(topBar, "BillsText", "$ 0 (BANCO: $0)", 22, FontStyle.Bold, ArixuThemeColors.ViceGreen, Vector2.zero, new Vector2(360f, 30f));
-            billsTxt.alignment = TextAnchor.MiddleRight;
+            TextMeshProUGUI billsTxt = CreateText(topBar, "BillsText", "$ 0 (BANCO: $0)", 22, FontStyle.Bold, ArixuThemeColors.ViceGreen, Vector2.zero, new Vector2(360f, 30f));
+            billsTxt.alignment = TextAlignmentOptions.MidlineRight;
             billsTxt.rectTransform.anchorMin = new Vector2(1f, 0.5f);
             billsTxt.rectTransform.anchorMax = new Vector2(1f, 0.5f);
             billsTxt.rectTransform.pivot = new Vector2(1f, 0.5f);
             billsTxt.rectTransform.anchoredPosition = new Vector2(-124f, 0f);
 
-            Text highScoreTxt = CreateText(topBar, "HighScoreText", "RÉCORD: 0", 21, FontStyle.Bold, ArixuThemeColors.TextSecondary, Vector2.zero, new Vector2(360f, 30f));
-            highScoreTxt.alignment = TextAnchor.MiddleRight;
+            TextMeshProUGUI highScoreTxt = CreateText(topBar, "HighScoreText", "RÉCORD: 0", 21, FontStyle.Bold, ArixuThemeColors.TextSecondary, Vector2.zero, new Vector2(360f, 30f));
+            highScoreTxt.alignment = TextAlignmentOptions.MidlineRight;
             highScoreTxt.rectTransform.anchorMin = new Vector2(1f, 0.5f);
             highScoreTxt.rectTransform.anchorMax = new Vector2(1f, 0.5f);
             highScoreTxt.rectTransform.pivot = new Vector2(1f, 0.5f);
@@ -1077,7 +1099,7 @@ namespace Arixu.EditorTools
                 new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
                 new Vector2(0f, -134f), new Vector2(780f, 76f), ArixuThemeColors.PanelBase);
             AddNeonBorder(bossBarRoot.gameObject, ArixuThemeColors.ElectricMagenta, 3f);
-            Text bossNameTxt = CreateText(bossBarRoot, "BossNameText", "JEFE NIVEL 1 · EL AERO-BUS TROLL  (10/10)", 24, FontStyle.Bold, ArixuThemeColors.ArcadeGold, new Vector2(0f, 16f), new Vector2(740f, 32f));
+            TMP_Text bossNameTxt = CreateText(bossBarRoot, "BossNameText", "JEFE NIVEL 1 · EL AERO-BUS TROLL  (10/10)", 24, FontStyle.Bold, ArixuThemeColors.ArcadeGold, new Vector2(0f, 16f), new Vector2(740f, 32f));
             Slider bossHpSlider = CreateProgressSlider(bossBarRoot, "BossHealthSlider", new Vector2(0f, -16f), new Vector2(710f, 22f));
             bossHpSlider.fillRect.GetComponent<Image>().color = ArixuThemeColors.ElectricMagenta;
             bossBarRoot.gameObject.SetActive(false);
@@ -1114,7 +1136,7 @@ namespace Arixu.EditorTools
             banFillRt.offsetMin = new Vector2(74f, 6f);
             banFillRt.offsetMax = new Vector2(-10f, 0f);
 
-            Text banStatusTxt = CreateText(banBox, "BanStatusText", "[ESPACIO] PALA · [J] PALA DE PÁDEL", 18, FontStyle.Bold, ArixuThemeColors.TextPrimary, new Vector2(32f, 9f), new Vector2(335f, 34f));
+            TMP_Text banStatusTxt = CreateText(banBox, "BanStatusText", "[ESPACIO] PALA · [B] PALA DE PÁDEL", 18, FontStyle.Bold, ArixuThemeColors.TextPrimary, new Vector2(32f, 9f), new Vector2(335f, 34f));
 
             // Controles táctiles Android (visibles también en Editor para pruebas rápidas)
             TouchControlsUI touchControls = BuildTouchControls(safeRoot, art);
@@ -1128,10 +1150,7 @@ namespace Arixu.EditorTools
             cdRootRt.sizeDelta = new Vector2(960f, 260f);
             cdRootRt.anchoredPosition = new Vector2(0f, 45f);
 
-            Text countdownTxt = CreateText(countdownObj.transform, "CountdownText", "3", 148, FontStyle.Bold, ArixuThemeColors.ArcadeGold, Vector2.zero, new Vector2(940f, 240f));
-            Outline cdOutline = countdownTxt.gameObject.AddComponent<Outline>();
-            cdOutline.effectColor = ArixuThemeColors.PanelBase;
-            cdOutline.effectDistance = new Vector2(5f, -5f);
+            TextMeshProUGUI countdownTxt = CreateText(countdownObj.transform, "CountdownText", "3", 148, FontStyle.Bold, ArixuThemeColors.ArcadeGold, Vector2.zero, new Vector2(940f, 240f));
 
             CountdownController countdownCtrl = canvas.gameObject.AddComponent<CountdownController>();
             SerializedObject cdSo = new SerializedObject(countdownCtrl);
@@ -1144,10 +1163,10 @@ namespace Arixu.EditorTools
             // Panel Nivel Completado / Victoria
             RectTransform lvlPanel = CreatePanel(safeRoot, "LevelCompletePanel", new Vector2(820f, 460f), ArixuThemeColors.PanelBase);
             AddNeonBorder(lvlPanel.gameObject, ArixuThemeColors.ArcadeGold, 3f);
-            Text lvlCompleteTitle = CreateText(lvlPanel, "LevelCompleteTitle", "¡NIVEL 1 SUPERADO!", 44, FontStyle.Bold, ArixuThemeColors.ViceGreen, new Vector2(0f, 100f), new Vector2(750f, 165f));
+            TMP_Text lvlCompleteTitle = CreateText(lvlPanel, "LevelCompleteTitle", "¡NIVEL 1 SUPERADO!", 44, FontStyle.Bold, ArixuThemeColors.ViceGreen, new Vector2(0f, 100f), new Vector2(750f, 165f));
             Button nextLvlBtn = CreateThemedButton(lvlPanel, "NextLevelButton", "SIGUIENTE NIVEL", new Vector2(-180f, -110f), new Vector2(330f, 78f),
                 ArixuThemeColors.ElectricMagenta, ArixuThemeColors.TextPrimary, ArixuThemeColors.ArcadeGold, 28);
-            Text nextLvlBtnLabel = nextLvlBtn.GetComponentInChildren<Text>();
+            TMP_Text nextLvlBtnLabel = nextLvlBtn.GetComponentInChildren<TMP_Text>();
             Button lvlMenuBtn = CreateThemedButton(lvlPanel, "LevelCompleteMenuButton", "MENÚ PRINCIPAL", new Vector2(180f, -110f), new Vector2(330f, 78f),
                 ArixuThemeColors.NeonCyan, ArixuThemeColors.PanelBase, ArixuThemeColors.TextPrimary, 26);
             lvlPanel.gameObject.SetActive(false);
@@ -1160,7 +1179,7 @@ namespace Arixu.EditorTools
                 ArixuThemeColors.ViceGreen, ArixuThemeColors.PanelBase, ArixuThemeColors.TextPrimary, 28);
             Button pauseSkinBtn = CreateThemedButton(pausePanel, "PauseSkinButton", "ESTILO: MONO PÁDEL", new Vector2(0f, 58f), new Vector2(400f, 64f),
                 ArixuThemeColors.ElectricMagenta, ArixuThemeColors.TextPrimary, ArixuThemeColors.ArcadeGold, 24);
-            Text pauseSkinLabel = pauseSkinBtn.GetComponentInChildren<Text>();
+            TMP_Text pauseSkinLabel = pauseSkinBtn.GetComponentInChildren<TMP_Text>();
             Button pauseSettingsBtn = CreateThemedButton(pausePanel, "PauseSettingsButton", "AJUSTES / AUDIO", new Vector2(0f, -24f), new Vector2(400f, 64f),
                 ArixuThemeColors.NeonPurple, ArixuThemeColors.TextPrimary, ArixuThemeColors.NeonCyan, 25);
             Button pauseRetryBtn = CreateThemedButton(pausePanel, "PauseRetryButton", "REINTENTAR", new Vector2(0f, -106f), new Vector2(400f, 64f),
@@ -1175,7 +1194,7 @@ namespace Arixu.EditorTools
             RectTransform goPanel = CreatePanel(safeRoot, "GameOverFallbackPanel", new Vector2(720f, 450f), ArixuThemeColors.PanelBase);
             AddNeonBorder(goPanel.gameObject, ArixuThemeColors.DangerCrimson, 3f);
             CreateText(goPanel, "GOTitle", "GAME OVER", 58, FontStyle.Bold, ArixuThemeColors.DangerCrimson, new Vector2(0f, 135f), new Vector2(560f, 80f));
-            Text goSummaryTxt = CreateText(goPanel, "GOSummary", "PUNTUACIÓN: 0\nRÉCORD: 0", 30, FontStyle.Bold, ArixuThemeColors.ArcadeGold, new Vector2(0f, 30f), new Vector2(560f, 95f));
+            TMP_Text goSummaryTxt = CreateText(goPanel, "GOSummary", "PUNTUACIÓN: 0\nRÉCORD: 0", 30, FontStyle.Bold, ArixuThemeColors.ArcadeGold, new Vector2(0f, 30f), new Vector2(560f, 95f));
             Button goRetryBtn = CreateThemedButton(goPanel, "GORetryButton", "REINTENTAR", new Vector2(-160f, -110f), new Vector2(280f, 72f),
                 ArixuThemeColors.ElectricMagenta, ArixuThemeColors.TextPrimary, ArixuThemeColors.ArcadeGold, 28);
             Button goMenuBtn = CreateThemedButton(goPanel, "GOMenuButton", "MENÚ PRINCIPAL", new Vector2(160f, -110f), new Vector2(280f, 72f),
@@ -1296,20 +1315,20 @@ namespace Arixu.EditorTools
             AddNeonBorder(panel.gameObject, ArixuThemeColors.NeonCyan, 3f);
             CreateText(panel, "SettingsTitle", "CONFIGURACIÓN Y CONTROLES", 46, FontStyle.Bold, ArixuThemeColors.NeonCyan, new Vector2(0f, 330f), new Vector2(900f, 64f));
 
-            Text volLabel = CreateText(panel, "VolumeValueText", "VOLUMEN: 85%", 28, FontStyle.Bold, ArixuThemeColors.ArcadeGold, new Vector2(0f, 245f), new Vector2(680f, 40f));
+            TMP_Text volLabel = CreateText(panel, "VolumeValueText", "VOLUMEN: 85%", 28, FontStyle.Bold, ArixuThemeColors.ArcadeGold, new Vector2(0f, 245f), new Vector2(680f, 40f));
             Slider volSlider = CreateInteractiveSlider(panel, "VolumeSlider", new Vector2(0f, 195f), new Vector2(640f, 34f));
 
             Button muteBtn = CreateThemedButton(panel, "MuteToggleButton", "MUTEAR SONIDO", new Vector2(0f, 122f), new Vector2(380f, 62f),
                 ArixuThemeColors.ViceGreen, ArixuThemeColors.PanelBase, ArixuThemeColors.TextPrimary, 26);
-            Text muteLabel = muteBtn.GetComponentInChildren<Text>();
+            TMP_Text muteLabel = muteBtn.GetComponentInChildren<TMP_Text>();
             Image muteBg = muteBtn.GetComponent<Image>();
 
             RectTransform controlsBox = CreatePanel(panel, "ControlsBox", new Vector2(880f, 320f), ArixuThemeColors.SubPanel);
             controlsBox.anchoredPosition = new Vector2(0f, -88f);
             AddNeonBorder(controlsBox.gameObject, ArixuThemeColors.WithAlpha(ArixuThemeColors.ElectricMagenta, 0.8f), 2f);
-            Text controlsTxt = CreateText(controlsBox, "ControlsExplanationText", SettingsMenuController.DefaultControlsExplanation,
+            TextMeshProUGUI controlsTxt = CreateText(controlsBox, "ControlsExplanationText", SettingsMenuController.DefaultControlsExplanation,
                 22, FontStyle.Normal, ArixuThemeColors.TextPrimary, Vector2.zero, new Vector2(830f, 290f));
-            controlsTxt.alignment = TextAnchor.MiddleLeft;
+            controlsTxt.alignment = TextAlignmentOptions.MidlineLeft;
 
             Button closeBtn = CreateThemedButton(panel, "CloseSettingsButton", "VOLVER", new Vector2(0f, -315f), new Vector2(320f, 66f),
                 ArixuThemeColors.ElectricMagenta, ArixuThemeColors.TextPrimary, ArixuThemeColors.ArcadeGold, 28);
@@ -1356,7 +1375,7 @@ namespace Arixu.EditorTools
         {
             Button btn = CreateButton(parent, name, label, pos, size, bgColor);
             AddNeonBorder(btn.gameObject, borderColor, 2.5f);
-            Text txt = btn.GetComponentInChildren<Text>();
+            TMP_Text txt = btn.GetComponentInChildren<TMP_Text>();
             if (txt != null)
             {
                 txt.color = textColor;
@@ -1610,25 +1629,31 @@ namespace Arixu.EditorTools
             return img;
         }
 
-        private static Text CreateText(Transform parent, string name, string content, int fontSize, FontStyle style, Color color, Vector2 pos, Vector2 size)
+        private static TextMeshProUGUI CreateText(Transform parent, string name, string content, int fontSize, FontStyle style, Color color, Vector2 pos, Vector2 size)
         {
             GameObject obj = new GameObject(name);
             obj.transform.SetParent(parent, false);
 
-            Text txt = obj.AddComponent<Text>();
-            txt.text = content;
-            txt.font = GetSafeBuiltinFont();
-            txt.fontSize = fontSize;
-            txt.fontStyle = style;
-            txt.color = color;
-            txt.alignment = TextAnchor.MiddleCenter;
-            txt.horizontalOverflow = HorizontalWrapMode.Wrap;
-            txt.verticalOverflow = VerticalWrapMode.Overflow;
-            txt.raycastTarget = false;
+            TextMeshProUGUI txt = obj.AddComponent<TextMeshProUGUI>();
+            TMP_FontAsset fontAsset = LoadTmpFontFromDisk();
+            if (fontAsset != null)
+            {
+                txt.font = fontAsset;
+                if (fontAsset.material != null)
+                {
+                    txt.fontSharedMaterial = fontAsset.material;
+                }
+            }
 
-            Shadow shadow = obj.AddComponent<Shadow>();
-            shadow.effectColor = new Color(0f, 0f, 0f, 0.65f);
-            shadow.effectDistance = new Vector2(2f, -2f);
+            txt.text = content;
+            txt.fontSize = fontSize;
+            txt.fontStyle = style == FontStyle.Bold ? FontStyles.Bold : FontStyles.Normal;
+            txt.color = color;
+            txt.alignment = TextAlignmentOptions.Center;
+            txt.textWrappingMode = TextWrappingModes.Normal;
+            txt.overflowMode = TextOverflowModes.Overflow;
+            txt.extraPadding = true;
+            txt.raycastTarget = false;
 
             RectTransform rt = txt.rectTransform;
             rt.anchorMin = new Vector2(0.5f, 0.5f);
@@ -1659,11 +1684,11 @@ namespace Arixu.EditorTools
             rt.sizeDelta = size;
             rt.anchoredPosition = pos;
 
-            Text txt = CreateText(obj.transform, "Label", label, 30, FontStyle.Bold, Color.white, Vector2.zero, size);
+            TextMeshProUGUI txt = CreateText(obj.transform, "Label", label, 30, FontStyle.Bold, Color.white, Vector2.zero, size);
             txt.rectTransform.anchorMin = Vector2.zero;
             txt.rectTransform.anchorMax = Vector2.one;
-            txt.rectTransform.offsetMin = Vector2.zero;
-            txt.rectTransform.offsetMax = Vector2.zero;
+            txt.rectTransform.offsetMin = new Vector2(8f, 4f);
+            txt.rectTransform.offsetMax = new Vector2(-8f, -4f);
 
             return btn;
         }
@@ -1709,6 +1734,114 @@ namespace Arixu.EditorTools
             slider.value = 0f;
 
             return slider;
+        }
+
+        private static TMP_FontAsset EnsureCrispTmpFontAsset()
+        {
+            EnsureFolderExists(FontsFolder);
+
+            TMP_FontAsset existing = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(TmpFontAssetPath);
+            if (existing != null && existing.atlasTexture != null && existing.material != null)
+            {
+                ConfigureTmpSdfMaterial(existing.material);
+                EditorUtility.SetDirty(existing.material);
+                EditorUtility.SetDirty(existing);
+                AssetDatabase.SaveAssets();
+                cachedTmpFont = existing;
+                return existing;
+            }
+
+            if (existing != null)
+            {
+                AssetDatabase.DeleteAsset(TmpFontAssetPath);
+            }
+
+            AssetDatabase.ImportAsset(SourceTtfPath, ImportAssetOptions.ForceUpdate);
+            Font sourceFont = AssetDatabase.LoadAssetAtPath<Font>(SourceTtfPath);
+            if (sourceFont == null)
+            {
+                sourceFont = GetSafeBuiltinFont();
+            }
+
+            // Atlas SDFAA 2048x2048 con muestreo 90pt y padding 9px para máxima nitidez en PC y Android
+            TMP_FontAsset fontAsset = TMP_FontAsset.CreateFontAsset(
+                sourceFont,
+                90,
+                9,
+                GlyphRenderMode.SDFAA,
+                2048,
+                2048,
+                AtlasPopulationMode.Dynamic,
+                true);
+
+            if (fontAsset == null)
+            {
+                Debug.LogWarning("[Arixu Builder] No se pudo generar TMP_FontAsset desde Inter-SemiBold.ttf.");
+                return null;
+            }
+
+            fontAsset.name = "Arixu_InterSemiBold_SDF";
+
+            const string preloadChars =
+                "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789" +
+                "ÁÉÍÓÚÜÑáéíóúüñ¡¿!?.:,;-–—·/\\()[]{}<>@#$%&*+=|\"'~`^ " +
+                "★▶←→↑↓✓✕";
+            fontAsset.TryAddCharacters(preloadChars, out _);
+
+            AssetDatabase.CreateAsset(fontAsset, TmpFontAssetPath);
+
+            if (fontAsset.atlasTexture != null)
+            {
+                fontAsset.atlasTexture.name = "Arixu_InterSemiBold_SDF Atlas";
+                AssetDatabase.AddObjectToAsset(fontAsset.atlasTexture, fontAsset);
+            }
+
+            if (fontAsset.material != null)
+            {
+                fontAsset.material.name = "Arixu_InterSemiBold_SDF Material";
+                ConfigureTmpSdfMaterial(fontAsset.material);
+                AssetDatabase.AddObjectToAsset(fontAsset.material, fontAsset);
+            }
+
+            EditorUtility.SetDirty(fontAsset);
+            AssetDatabase.SaveAssets();
+            cachedTmpFont = fontAsset;
+            Debug.Log("[Arixu Builder] Font Asset TextMeshPro SDF 2048x2048 generado: " + TmpFontAssetPath);
+            return fontAsset;
+        }
+
+        private static void ConfigureTmpSdfMaterial(Material mat)
+        {
+            if (mat == null) return;
+
+            mat.EnableKeyword("OUTLINE_ON");
+            mat.EnableKeyword("UNDERLAY_ON");
+
+            if (mat.HasProperty("_FaceDilate")) mat.SetFloat("_FaceDilate", 0.04f);
+            if (mat.HasProperty("_OutlineWidth")) mat.SetFloat("_OutlineWidth", 0.11f);
+            if (mat.HasProperty("_OutlineSoftness")) mat.SetFloat("_OutlineSoftness", 0.02f);
+            if (mat.HasProperty("_OutlineColor")) mat.SetColor("_OutlineColor", new Color(0.03f, 0.04f, 0.09f, 0.96f));
+
+            if (mat.HasProperty("_UnderlayColor")) mat.SetColor("_UnderlayColor", new Color(0f, 0f, 0f, 0.65f));
+            if (mat.HasProperty("_UnderlayOffsetX")) mat.SetFloat("_UnderlayOffsetX", 0.35f);
+            if (mat.HasProperty("_UnderlayOffsetY")) mat.SetFloat("_UnderlayOffsetY", -0.35f);
+            if (mat.HasProperty("_UnderlayDilate")) mat.SetFloat("_UnderlayDilate", 0.12f);
+            if (mat.HasProperty("_UnderlaySoftness")) mat.SetFloat("_UnderlaySoftness", 0.2f);
+        }
+
+        private static TMP_FontAsset LoadTmpFontFromDisk()
+        {
+            if (cachedTmpFont != null && cachedTmpFont.atlasTexture != null)
+            {
+                return cachedTmpFont;
+            }
+
+            cachedTmpFont = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(TmpFontAssetPath);
+            if (cachedTmpFont == null)
+            {
+                cachedTmpFont = EnsureCrispTmpFontAsset();
+            }
+            return cachedTmpFont;
         }
 
         private static Font GetSafeBuiltinFont()

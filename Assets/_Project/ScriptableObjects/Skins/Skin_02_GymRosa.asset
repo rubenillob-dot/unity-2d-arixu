@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Arixu.Data.CharacterSkinConfig
   skinId: gym_rosa
   displayName: Gym Rosa & Azul
-  unlockCostBills: 0
+  unlockCostBills: 50
   previewSprite: {fileID: 21300000, guid: 9c8798af51bda03de59eee3ad34e6cd6, type: 3}
   idleSprite: {fileID: 21300000, guid: 9c8798af51bda03de59eee3ad34e6cd6, type: 3}
   walkSprites:

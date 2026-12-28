@@ -8,8 +8,11 @@ Juego arcade 2D en pantalla fija inspirado en el estilo **Fernanfloo** con temá
   - Accesible desde **MainMenu** y desde la **Pausa** en `GameScene`.
   - Slider de **volumen maestro** y botón **Mutear / Desmutear** guardados en `PlayerPrefs`.
   - Guía clara de **controles de PC y Android**.
-- **Moneda del juego (Billetes estilo GTA VI `$`):**
-  - Recoger billetes suma al **marcador de puntos**, al **contador de billetes de la partida** y al **banco persistente** en `PlayerPrefs`.
+- **Moneda del juego y Tienda de Estilos (Billetes estilo GTA VI `$`):**
+  - Recoger billetes suma al **marcador de puntos**, al **contador de billetes de la partida** y al **banco persistente** (`BANCO`) en `PlayerPrefs`.
+  - Usa tus billetes en **MainMenu** para desbloquear los estilos de ImArixu (`Mono Pádel`: `$0`, `Gym Rosa & Azul`: `$50`, `Gym Negro & Azul`: `$120`), con guardado persistente entre sesiones.
+- **Tipografía nítida TextMeshPro SDF:**
+  - Todas las pantallas (`MainMenu`, `HUD_Canvas`, `SettingsMenu`, `Countdown`, `GameOver`) utilizan `TextMeshProUGUI` con Font Asset SDFAA 2048×2048 (`Arixu_InterSemiBold_SDF.asset`) y `CanvasScaler` `1920×1080` (`Match 0.5`).
 - **Arsenal modular (`WeaponConfig` ScriptableObjects):**
   - `Weapon_01_PalaPadel`: Pala de Pádel (rápida y equilibrada).
   - `Weapon_02_Mancuerna`: Mancuerna Doble (disparo en abanico ×2).
@@ -17,12 +20,11 @@ Juego arcade 2D en pantalla fija inspirado en el estilo **Fernanfloo** con temá
   - `Weapon_04_DiscoGym`: Disco Olímpico 20kg (perforante, daño 2).
   - `Weapon_05_MartilloBan`: Martillo BAN icónico (veloz, daño 2).
   - Cambia de arma con `Q` / `E`, teclas `1`–`5` o botón táctil `ARMA` en Android.
-- **4 Jefes modulares parodia (`BossConfig` + `BossController2D`):**
-  - **Nivel 1 · El Aero-Bus Troll** (`CarpetDropSweep`): barridos aéreos soltando oleadas de bombas.
-  - **Nivel 2 · Núcleo de la Tormenta** (`StormPulseVolley`): movimiento en ocho con ráfagas triples dirigidas.
-  - **Nivel 3 · Mega-Llama Piñata** (`PinataChaosBounce`): rebotes caóticos que sueltan bombas y billetes bonus al golpearla.
-  - **Nivel 4 · Mecha-Titán Parodia** (`MechaBarrage`): alterna salvas en abanico con bombardeo vertical.
-  - Barra de vida de jefe en el HUD + modo rabia (*enrage*) por debajo del 40% HP.
+- **3 Jefes modulares parodia (`BossConfig` + `BossController2D`) con vida 10 / 20 / 30 HP:**
+  - **Nivel 1 · El Aero-Bus Troll** (`10 HP`): barridos aéreos soltando oleadas de bombas.
+  - **Nivel 2 · Núcleo de la Tormenta** (`20 HP`): movimiento horizontal con ráfagas violetas dirigidas.
+  - **Nivel 3 · Mega-Llama Piñata** (`30 HP`): rebotes caóticos que sueltan bombas y billetes bonus al golpearla.
+  - Reciben daño de forma fiable por **golpes directos con pala/arma (`Espacio`)**, **proyectiles BAN (`B`)** y **bombas desviadas con parry** (que salen disparadas hacia el jefe causando daño extra).
 - **Android 2D URP + Controles Táctiles:** orientación horizontal bloqueada, `SafeAreaFitter`, `MobileInputBridge`, `TouchControlsUI` multi-touch y `ArixuAndroidBuildTools` para APK Debug y Release AAB.
 - **Modo QA rápido (`ArixuDebugController`):** solo activo en Editor y *Development Builds* (`F1` panel, `F2` +50 pts, `F3` saltar nivel, `F4/F5` vidas, `F6` Game Over, `F7` God Mode, `F8` invocar jefe, `F9` dañar jefe `-5 HP`).
 
@@ -32,10 +34,10 @@ Juego arcade 2D en pantalla fija inspirado en el estilo **Fernanfloo** con temá
 | --- | --- | --- |
 | Mover a la izquierda / derecha | `A` / `D` o `←` / `→` | Botones `Izq` / `Der` (abajo-izq) |
 | Saltar | `Flecha Arriba (↑)` o `W` | Botón `Saltar` (abajo-der) |
-| Golpear / Desviar bombas (Pala / Parry) | **`Espacio`** | Botón `Atacar` (abajo-der) |
+| Golpear / Desviar bombas (Pala / Parry) | **`Espacio`** | Botón `BAN!` / Atacar (abajo-der) |
+| Lanzar BAN / Arma a distancia | **`B`** | Botón `BAN!` (abajo-der) |
 | Agacharse (esquivar) | `S` o `Flecha Abajo (↓)` | Botón `BAJAR` (abajo-izq) |
-| Lanzar arma a distancia | `J`, `K`, `Z`, `X`, `Shift` o `Click` | Botón `Atacar` (abajo-der) |
-| Cambiar arma / Cambiar estilo | `Q` / `E` o `1`–`5` · `C` | Botón `ARMA` / Menú Pausa |
+| Cambiar arma / Cambiar estilo desbloqueado | `Q` / `E` o `1`–`5` · `C` | Botón `ARMA` / Menú Pausa |
 | Pausa / Ajustes | `P` o `Esc` | Botón `||` (arriba-der) |
 
 ## Acceso directo y pruebas rápidas
