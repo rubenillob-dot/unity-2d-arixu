@@ -10,9 +10,9 @@ namespace Arixu.Player
     public class SimbaCompanion2D : MonoBehaviour
     {
         [SerializeField] private PlayerController2D playerTarget;
-        [SerializeField] private float followOffsetX = 1.85f;
-        [SerializeField] private float followSpeed = 6.5f;
-        [SerializeField] private float groundY = -2.80f;
+        [SerializeField] private float followOffsetX = 1.50f;
+        [SerializeField] private float followSpeed = 6.8f;
+        [SerializeField] private float groundY = -3.86f;
         [SerializeField] private float trotBounceHeight = 0.1f;
         [SerializeField] private float trotBounceSpeed = 12f;
 

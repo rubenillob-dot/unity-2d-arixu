@@ -20,14 +20,14 @@ namespace Arixu.Player
     public class PlayerController2D : MonoBehaviour
     {
         [Header("Movimiento Horizontal")]
-        [SerializeField] private float moveSpeed = 9.0f;
-        [SerializeField] private float acceleration = 75f;
-        [SerializeField] private float deceleration = 85f;
+        [SerializeField] private float moveSpeed = 9.4f;
+        [SerializeField] private float acceleration = 78f;
+        [SerializeField] private float deceleration = 88f;
         [SerializeField] private bool clampToCameraBounds = true;
-        [SerializeField] private float horizontalMargin = 0.85f;
+        [SerializeField] private float horizontalMargin = 0.75f;
 
         [Header("Salto y Agacharse (Crouch)")]
-        [SerializeField] private float jumpForce = 13.0f;
+        [SerializeField] private float jumpForce = 14.2f;
         [SerializeField] private float coyoteTime = 0.1f;
         [SerializeField] private float jumpBufferTime = 0.12f;
         [SerializeField, Range(0.25f, 0.9f)] private float crouchMoveMultiplier = 0.55f;
@@ -45,9 +45,15 @@ namespace Arixu.Player
         [SerializeField] private BanProjectile2D banProjectilePrefab;
         [SerializeField] private Transform attackOrigin;
         [SerializeField] private List<WeaponConfig> availableWeapons = new List<WeaponConfig>();
+        [Tooltip("Si está activo, Q/E y el botón táctil ARMA alternan solo entre el Martillo BAN inicial y las armas recogidas en esta partida.")]
+        [SerializeField] private bool restrictCyclingToCollectedInRun = true;
         [Tooltip("Si está activo, todas las armas están desbloqueadas para probarlas al instante; desactívalo para exigir billetes ($).")]
         [SerializeField] private bool unlockAllWeaponsForTesting = true;
         [SerializeField] private float attackCooldown = 1.15f;
+        [Tooltip("Muestra el sprite del arma equipada junto a AttackOrigin para ver el cambio de arma al instante.")]
+        [SerializeField] private bool showEquippedWeaponAtOrigin = true;
+        [SerializeField] private Vector2 originWeaponVisualOffset = new Vector2(0.62f, -0.34f);
+        [SerializeField] private float originWeaponVisualScale = 0.58f;
         [Tooltip("Si está activo, el lanzamiento BAN apunta automáticamente hacia el Jefe activo o el enemigo volador más cercano con compensación de arco.")]
         [SerializeField] private bool autoAimBanAtTargets = true;
         [SerializeField, Range(0f, 0.6f)] private float horizontalAimInfluence = 0.28f;
@@ -94,9 +100,13 @@ namespace Arixu.Player
         private float swingCooldownTimer;
         private float parryGraceTimer;
         private float attackAnimTimer;
-        private float activeAttackCooldownDuration = 1.0f;
+        private float activeAttackCooldownDuration = 1.15f;
         private Coroutine invulnerabilityRoutine;
+        private bool hitBlinkVisible = true;
+        private float speedTrailTimer;
         private Vector3 baseScale;
+        private SpriteRenderer originWeaponRenderer;
+        private readonly HashSet<WeaponConfig> collectedWeaponsInRun = new HashSet<WeaponConfig>();
 
         private void Awake()
         {
@@ -134,13 +144,21 @@ namespace Arixu.Player
 
         private void Start()
         {
+            EnsureOriginWeaponVisual();
+
             if (availableWeapons != null && availableWeapons.Count > 0)
             {
                 int defaultIdx = FindDefaultBanWeaponIndex();
-                int savedIdx = PlayerPrefs.HasKey(GameTagsAndLayers.PrefSelectedWeapon)
-                    ? PlayerPrefs.GetInt(GameTagsAndLayers.PrefSelectedWeapon, defaultIdx)
-                    : defaultIdx;
-                SelectWeapon(Mathf.Clamp(savedIdx, 0, availableWeapons.Count - 1), savePref: false);
+                WeaponConfig starter = availableWeapons[defaultIdx];
+                if (starter != null) collectedWeaponsInRun.Add(starter);
+
+                int targetIdx = defaultIdx;
+                if (!restrictCyclingToCollectedInRun && PlayerPrefs.HasKey(GameTagsAndLayers.PrefSelectedWeapon))
+                {
+                    targetIdx = Mathf.Clamp(PlayerPrefs.GetInt(GameTagsAndLayers.PrefSelectedWeapon, defaultIdx), 0, availableWeapons.Count - 1);
+                }
+
+                SelectWeapon(targetIdx, savePref: false);
             }
         }
 
@@ -173,6 +191,8 @@ namespace Arixu.Player
             HandleJump();
             HandleSpecialAttack();
             UpdateFacing();
+            UpdateOriginWeaponVisualTransform();
+            UpdatePowerUpVisuals();
             RecoverScale();
         }
 
@@ -271,9 +291,9 @@ namespace Arixu.Player
             for (int attempt = 1; attempt <= count; attempt++)
             {
                 int candidate = (CurrentWeaponIndex + step * attempt + count * 4) % count;
-                if (IsWeaponUnlocked(availableWeapons[candidate]))
+                if (CanEquipWeaponInRun(availableWeapons[candidate]))
                 {
-                    SelectWeapon(candidate, savePref: true);
+                    SelectWeapon(candidate, savePref: !restrictCyclingToCollectedInRun);
                     return;
                 }
             }
@@ -283,7 +303,7 @@ namespace Arixu.Player
         {
             if (availableWeapons == null || index < 0 || index >= availableWeapons.Count) return false;
             WeaponConfig candidate = availableWeapons[index];
-            if (!IsWeaponUnlocked(candidate)) return false;
+            if (!CanEquipWeaponInRun(candidate)) return false;
 
             CurrentWeaponIndex = index;
             if (savePref)
@@ -292,8 +312,143 @@ namespace Arixu.Player
                 PlayerPrefs.Save();
             }
 
+            ApplyEquippedWeaponProfile(candidate);
             GameManager.Instance?.NotifyActiveWeaponChanged(candidate);
             return true;
+        }
+
+        /// <summary>
+        /// Llamado por WeaponDropPickup al recoger una cápsula de arma en partida:
+        /// añade el arma al inventario de la run y la equipa de forma inmediata.
+        /// </summary>
+        public void EquipWeaponFromDrop(WeaponConfig weapon)
+        {
+            if (weapon == null) return;
+            if (availableWeapons == null) availableWeapons = new List<WeaponConfig>();
+
+            int index = availableWeapons.IndexOf(weapon);
+            if (index < 0)
+            {
+                availableWeapons.Add(weapon);
+                index = availableWeapons.Count - 1;
+            }
+
+            collectedWeaponsInRun.Add(weapon);
+            CurrentWeaponIndex = index;
+
+            // Permite probar el arma nueva casi de inmediato respetando una breve ventana anti-spam
+            if (attackCooldownTimer > 0.15f)
+            {
+                attackCooldownTimer = 0.15f;
+                GameManager.Instance?.NotifyAttackCooldown(0.15f / Mathf.Max(0.05f, activeAttackCooldownDuration));
+            }
+
+            ApplyEquippedWeaponProfile(weapon);
+            transform.localScale = new Vector3(baseScale.x * 1.15f, baseScale.y * 1.12f, baseScale.z);
+            GameManager.Instance?.NotifyActiveWeaponChanged(weapon);
+        }
+
+        private bool CanEquipWeaponInRun(WeaponConfig weapon)
+        {
+            if (weapon == null) return false;
+            if (restrictCyclingToCollectedInRun)
+            {
+                return collectedWeaponsInRun.Contains(weapon);
+            }
+            return IsWeaponUnlocked(weapon);
+        }
+
+        private void ApplyEquippedWeaponProfile(WeaponConfig weapon)
+        {
+            if (swingHitbox != null)
+            {
+                swingHitbox.ApplyWeaponProfile(weapon);
+            }
+
+            if (!showEquippedWeaponAtOrigin) return;
+            EnsureOriginWeaponVisual();
+            if (originWeaponRenderer == null) return;
+
+            Sprite icon = weapon != null ? (weapon.iconSprite != null ? weapon.iconSprite : weapon.projectileSprite) : null;
+            originWeaponRenderer.sprite = icon;
+            originWeaponRenderer.enabled = icon != null;
+            if (icon != null && icon.bounds.size.sqrMagnitude > 0.001f)
+            {
+                float maxDim = Mathf.Max(icon.bounds.size.x, icon.bounds.size.y);
+                float normalized = originWeaponVisualScale / maxDim;
+                originWeaponRenderer.transform.localScale = new Vector3(normalized, normalized, 1f);
+            }
+        }
+
+        private void EnsureOriginWeaponVisual()
+        {
+            if (!showEquippedWeaponAtOrigin || originWeaponRenderer != null) return;
+
+            Transform parent = attackOrigin != null ? attackOrigin : transform;
+            Transform existing = parent.Find("EquippedWeaponVisual");
+            GameObject obj = existing != null ? existing.gameObject : new GameObject("EquippedWeaponVisual");
+            obj.transform.SetParent(parent, false);
+
+            originWeaponRenderer = obj.GetComponent<SpriteRenderer>();
+            if (originWeaponRenderer == null) originWeaponRenderer = obj.AddComponent<SpriteRenderer>();
+            originWeaponRenderer.sortingLayerName = GameTagsAndLayers.SortingPlayer;
+            originWeaponRenderer.sortingOrder = 11;
+        }
+
+        private void UpdateOriginWeaponVisualTransform()
+        {
+            if (originWeaponRenderer == null || !originWeaponRenderer.enabled) return;
+
+            float bob = Mathf.Sin(Time.time * 4.5f) * 0.04f;
+            float crouchY = IsCrouching ? -0.35f : 0f;
+            originWeaponRenderer.transform.localPosition = new Vector3(
+                originWeaponVisualOffset.x * FacingDirection,
+                originWeaponVisualOffset.y + bob + crouchY,
+                0f);
+            originWeaponRenderer.flipX = FacingDirection < 0;
+        }
+
+        private void UpdatePowerUpVisuals()
+        {
+            if (spriteRenderer == null) return;
+
+            PowerUpManager pm = PowerUpManager.Instance;
+            bool invisible = pm != null && pm.IsInvisible;
+            float speedMult = pm != null ? pm.SpeedMultiplier : 1f;
+
+            float baseAlpha = 1f;
+            Color targetColor = Color.white;
+
+            if (invisible)
+            {
+                float ghostPulse = Mathf.Sin(Time.time * 7.5f) * 0.06f;
+                baseAlpha = Mathf.Clamp(pm.InvisibilityAlpha + ghostPulse, 0.22f, 0.55f);
+                targetColor = new Color(0.80f, 0.90f, 1f, baseAlpha);
+            }
+
+            if (isHitInvulnerable && !hitBlinkVisible)
+            {
+                targetColor.a = Mathf.Min(baseAlpha, 0.22f);
+            }
+
+            spriteRenderer.color = targetColor;
+
+            if (originWeaponRenderer != null && originWeaponRenderer.enabled)
+            {
+                Color wCol = originWeaponRenderer.color;
+                wCol.a = targetColor.a;
+                originWeaponRenderer.color = wCol;
+            }
+
+            if (speedMult > 1.05f && IsMoving)
+            {
+                speedTrailTimer -= Time.deltaTime;
+                if (speedTrailTimer <= 0f)
+                {
+                    speedTrailTimer = 0.09f;
+                    SimpleParticleBurst.Spawn(transform.position + Vector3.down * 0.45f, new Color(1f, 0.84f, 0.1f), 2, 1.8f, 0.22f);
+                }
+            }
         }
 
         public bool IsWeaponUnlocked(WeaponConfig weapon)
@@ -360,9 +515,10 @@ namespace Arixu.Player
         private void ApplyHorizontalMovement()
         {
             Vector2 vel = GetVelocity();
-            float speedCap = IsCrouching ? moveSpeed * crouchMoveMultiplier : moveSpeed;
+            float speedBoost = PowerUpManager.Instance != null ? PowerUpManager.Instance.SpeedMultiplier : 1f;
+            float speedCap = (IsCrouching ? moveSpeed * crouchMoveMultiplier : moveSpeed) * speedBoost;
             float targetVx = moveInput * speedCap;
-            float rate = Mathf.Abs(targetVx) > 0.01f ? acceleration : deceleration;
+            float rate = (Mathf.Abs(targetVx) > 0.01f ? acceleration : deceleration) * Mathf.Max(1f, speedBoost);
             vel.x = Mathf.MoveTowards(vel.x, targetVx, rate * Time.fixedDeltaTime);
             SetVelocity(vel);
         }
@@ -371,15 +527,20 @@ namespace Arixu.Player
         {
             if (jumpBufferCounter > 0f && coyoteCounter > 0f)
             {
+                float jumpBoost = PowerUpManager.Instance != null ? PowerUpManager.Instance.JumpMultiplier : 1f;
                 Vector2 vel = GetVelocity();
-                vel.y = jumpForce;
+                vel.y = jumpForce * jumpBoost;
                 SetVelocity(vel);
 
                 jumpBufferCounter = 0f;
                 coyoteCounter = 0f;
 
-                // Pequeño efecto squash & stretch arcade
+                // Pequeño efecto squash & stretch arcade (+ chispa extra si Súper Salto está activo)
                 transform.localScale = new Vector3(baseScale.x * 0.88f, baseScale.y * 1.15f, baseScale.z);
+                if (jumpBoost > 1.05f)
+                {
+                    SimpleParticleBurst.Spawn(transform.position + Vector3.down * 0.7f, new Color(0f, 0.9f, 1f), 8, 3.6f, 0.28f);
+                }
                 PlaySfx(jumpSfx);
             }
 
@@ -427,7 +588,9 @@ namespace Arixu.Player
             // Impulso visual de bateo / swing arcade
             transform.localScale = new Vector3(baseScale.x * 1.18f, baseScale.y * 0.9f, baseScale.z);
 
-            int meleeDmg = Mathf.Max(1, meleeSwingDamage);
+            int meleeDmg = CurrentWeapon != null
+                ? Mathf.Max(1, CurrentWeapon.meleeDamage)
+                : Mathf.Max(1, meleeSwingDamage);
             if (swingHitbox != null)
             {
                 swingHitbox.ExecuteSwing(FacingDirection, this, meleeDmg);
@@ -596,8 +759,14 @@ namespace Arixu.Player
             }
         }
 
-        public void TakeDamage(int amount = 1)
+        public void TakeDamage(int amount = 1, DamageSourceKind damageSource = DamageSourceKind.NormalHazard)
         {
+            if (PowerUpManager.Instance != null && PowerUpManager.Instance.ShouldIgnoreDamage(damageSource))
+            {
+                SimpleParticleBurst.Spawn(transform.position, new Color(0.68f, 0.45f, 1f), 6, 3.0f, 0.25f);
+                return;
+            }
+
             if (IsInvulnerable) return;
             if (GameManager.Instance != null && (!GameManager.Instance.IsGameActive || GameManager.Instance.IsGameOver)) return;
 
@@ -635,29 +804,16 @@ namespace Arixu.Player
         {
             isHitInvulnerable = true;
             float elapsed = 0f;
-            bool visible = true;
+            hitBlinkVisible = true;
 
             while (elapsed < invulnerabilityDuration)
             {
-                visible = !visible;
-                if (spriteRenderer != null)
-                {
-                    Color c = spriteRenderer.color;
-                    c.a = visible ? 1f : 0.28f;
-                    spriteRenderer.color = c;
-                }
-
+                hitBlinkVisible = !hitBlinkVisible;
                 yield return new WaitForSeconds(blinkInterval);
                 elapsed += blinkInterval;
             }
 
-            if (spriteRenderer != null)
-            {
-                Color c = spriteRenderer.color;
-                c.a = 1f;
-                spriteRenderer.color = c;
-            }
-
+            hitBlinkVisible = true;
             isHitInvulnerable = false;
             invulnerabilityRoutine = null;
         }

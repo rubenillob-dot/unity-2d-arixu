@@ -37,6 +37,13 @@ namespace Arixu.Data
         [Tooltip("Gravedad opcional en el proyectil (0 = recto; >0 = arco pesado estilo pesa rusa).")]
         [Range(0f, 18f)] public float gravityPull = 0f;
 
+        [Header("Cuerpo a Cuerpo (AttackOrigin) y Drops en Partida")]
+        [Min(1)] public int meleeDamage = 1;
+        [Range(0.75f, 1.45f)] public float meleeRangeMultiplier = 1f;
+        [Tooltip("Si está activo, esta arma puede caer en cápsulas/cajas aleatorias durante la partida.")]
+        public bool includeInRandomDrops = true;
+        [Min(0.1f)] public float dropWeight = 1f;
+
         [Header("Desbloqueo por Billetes ($)")]
         [Min(0)] public int unlockCostBills = 0;
     }

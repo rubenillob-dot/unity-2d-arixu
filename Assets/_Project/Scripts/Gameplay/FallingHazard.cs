@@ -1,5 +1,6 @@
 using UnityEngine;
 using Arixu.Core;
+using Arixu.Data;
 using Arixu.Player;
 
 namespace Arixu.Gameplay
@@ -15,7 +16,7 @@ namespace Arixu.Gameplay
         [Header("Movimiento")]
         [SerializeField] private float fallSpeed = 4.5f;
         [SerializeField] private float spinSpeed = 160f;
-        [SerializeField] private float destroyBelowY = -6.2f;
+        [SerializeField] private float destroyBelowY = -6.8f;
 
         [Header("Daño, Combate y Parry con Pala")]
         [SerializeField] private int damage = 1;
@@ -29,6 +30,7 @@ namespace Arixu.Gameplay
         [SerializeField] private AudioClip destroySfx;
 
         private bool isParried;
+        private bool isBossAttack;
         private Vector2 parriedVelocity;
         private float parriedTimer;
         private SpriteRenderer sr;
@@ -40,6 +42,11 @@ namespace Arixu.Gameplay
         {
             fallSpeed = Mathf.Max(0.5f, speed);
             pointsOnDestroy = Mathf.Max(1, destroyPoints);
+        }
+
+        public void MarkAsBossAttack()
+        {
+            isBossAttack = true;
         }
 
         private void Awake()
@@ -61,7 +68,7 @@ namespace Arixu.Gameplay
                 transform.position += (Vector3)(parriedVelocity * Time.deltaTime);
                 transform.Rotate(0f, 0f, -920f * Time.deltaTime);
                 parriedTimer += Time.deltaTime;
-                if (parriedTimer >= 1.45f || transform.position.y > 7.5f || Mathf.Abs(transform.position.x) > 13f)
+                if (parriedTimer >= 1.45f || transform.position.y > 8.5f || Mathf.Abs(transform.position.x) > 15f)
                 {
                     SimpleParticleBurst.Spawn(transform.position, new Color(1f, 0.84f, 0.04f), 14, 5.2f, 0.35f);
                     Destroy(gameObject);
@@ -161,7 +168,14 @@ namespace Arixu.Gameplay
             PlayerController2D player = other.GetComponent<PlayerController2D>();
             if (player != null)
             {
-                player.TakeDamage(damage);
+                DamageSourceKind src = isBossAttack ? DamageSourceKind.BossAttack : DamageSourceKind.NormalHazard;
+                if (PowerUpManager.Instance != null && PowerUpManager.Instance.ShouldIgnoreDamage(src))
+                {
+                    SimpleParticleBurst.Spawn(transform.position, new Color(0.68f, 0.45f, 1f), 6, 3.2f, 0.25f);
+                    return;
+                }
+
+                player.TakeDamage(damage, src);
                 SimpleParticleBurst.Spawn(transform.position, new Color(1f, 0.45f, 0.1f), 10, 4f);
                 Destroy(gameObject);
                 return;

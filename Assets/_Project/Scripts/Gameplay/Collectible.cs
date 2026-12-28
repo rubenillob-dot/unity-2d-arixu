@@ -28,7 +28,7 @@ namespace Arixu.Gameplay
         [SerializeField] private float fallSpeed = 3.4f;
         [SerializeField] private float swayAmplitude = 0.25f;
         [SerializeField] private float swayFrequency = 3.5f;
-        [SerializeField] private float destroyBelowY = -6.2f;
+        [SerializeField] private float destroyBelowY = -6.8f;
 
         [Header("Audio (Opcional)")]
         [SerializeField] private AudioClip pickupSfx;

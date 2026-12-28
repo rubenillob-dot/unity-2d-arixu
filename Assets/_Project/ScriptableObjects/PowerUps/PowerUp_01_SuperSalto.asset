@@ -1,0 +1,27 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7a847ee1ab601364185c68d6b17deb66, type: 3}
+  m_Name: PowerUp_01_SuperSalto
+  m_EditorClassIdentifier: Assembly-CSharp::Arixu.Data.PowerUpData
+  powerUpId: super_jump
+  displayName: "S\xFAper Salto"
+  hudShortLabel: "S\xDAPER SALTO"
+  description: Multiplica la fuerza y altura de salto (+38%) durante 8 segundos.
+  powerUpType: 0
+  durationSeconds: 8
+  valueMultiplier: 1.38
+  affectsBossAttacks: 0
+  pickupSprite: {fileID: 21300000, guid: 6d16601a454cc234a826c54f93ec3a39, type: 3}
+  hudIconSprite: {fileID: 21300000, guid: 6d16601a454cc234a826c54f93ec3a39, type: 3}
+  accentColor: {r: 0, g: 0.9, b: 1, a: 1}
+  pickupSfx: {fileID: 0}
+  spawnWeight: 1

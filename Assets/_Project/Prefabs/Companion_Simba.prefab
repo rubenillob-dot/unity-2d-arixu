@@ -29,7 +29,7 @@ Transform:
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 1.65, y: 1.65, z: 1}
+  m_LocalScale: {x: 1.28, y: 1.28, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 0}
@@ -143,8 +143,8 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Arixu.Player.SimbaCompanion2D
   playerTarget: {fileID: 0}
-  followOffsetX: 1.85
-  followSpeed: 6.5
-  groundY: -2.8
+  followOffsetX: 1.5
+  followSpeed: 6.8
+  groundY: -3.86
   trotBounceHeight: 0.1
   trotBounceSpeed: 12

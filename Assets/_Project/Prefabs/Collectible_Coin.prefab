@@ -149,5 +149,5 @@ MonoBehaviour:
   fallSpeed: 3.4
   swayAmplitude: 0.25
   swayFrequency: 3.5
-  destroyBelowY: -6.2
+  destroyBelowY: -6.8
   pickupSfx: {fileID: 0}

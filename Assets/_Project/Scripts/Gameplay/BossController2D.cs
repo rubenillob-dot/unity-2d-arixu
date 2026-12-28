@@ -22,8 +22,8 @@ namespace Arixu.Gameplay
         [SerializeField] private Collectible bonusBillPrefab;
 
         [Header("Zona de Movimiento Horizontal (Izquierda <-> Derecha)")]
-        [SerializeField] private float arenaHalfWidth = 6.4f;
-        [SerializeField] private float hoverBaseY = 1.65f;
+        [SerializeField] private float arenaHalfWidth = 8.15f;
+        [SerializeField] private float hoverBaseY = 2.35f;
         [SerializeField] private float entryOffsetOutsideLeft = 2.4f;
 
         [Header("Audio de Impacto y Derrota (Opcionales)")]
@@ -239,6 +239,7 @@ namespace Arixu.Gameplay
                 Vector3 spawnPos = transform.position + new Vector3(offsetX, -0.7f, 0f);
                 FallingHazard h = Instantiate(hazardPrefab, spawnPos, Quaternion.identity);
                 h.Configure(speed, 10);
+                h.MarkAsBossAttack();
             }
         }
 
@@ -275,6 +276,7 @@ namespace Arixu.Gameplay
                     Vector3 pos = transform.position + new Vector3(Random.Range(-1.6f, 1.6f), -0.6f, 0f);
                     FallingHazard h = Instantiate(hazardPrefab, pos, Quaternion.identity);
                     h.Configure((config != null ? config.projectileSpeed : 5.5f) * Random.Range(0.9f, 1.15f), 10);
+                    h.MarkAsBossAttack();
                 }
             }
 
@@ -384,7 +386,7 @@ namespace Arixu.Gameplay
             PlayerController2D player = other.GetComponent<PlayerController2D>();
             if (player != null)
             {
-                player.TakeDamage(1);
+                player.TakeDamage(1, DamageSourceKind.BossAttack);
             }
         }
 

@@ -56,6 +56,10 @@ namespace Arixu.Data
         [Min(0f)] public float hazardWeight = 40f;
         [Min(0f)] public float flyingEnemyWeight = 12f;
         [Min(0f)] public float heartPickupWeight = 8f;
+        [Tooltip("Peso relativo de aparición de pluses/power-ups temporales (Súper Salto, Velocidad, Invisibilidad).")]
+        [Min(0f)] public float powerUpWeight = 6f;
+        [Tooltip("Peso relativo de aparición de cápsulas/cajas de armas aleatorias.")]
+        [Min(0f)] public float weaponDropWeight = 4.5f;
 
         [Header("Puntuación y Billetes ($)")]
         [Min(1)] public int coinPoints = 10;

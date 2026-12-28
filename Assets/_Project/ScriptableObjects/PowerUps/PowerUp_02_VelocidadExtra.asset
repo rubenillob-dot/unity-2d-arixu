@@ -1,0 +1,27 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7a847ee1ab601364185c68d6b17deb66, type: 3}
+  m_Name: PowerUp_02_VelocidadExtra
+  m_EditorClassIdentifier: Assembly-CSharp::Arixu.Data.PowerUpData
+  powerUpId: speed_boost
+  displayName: Velocidad Extra
+  hudShortLabel: VELOCIDAD
+  description: Aumenta la velocidad de carrera horizontal (+45%) durante 8 segundos.
+  powerUpType: 1
+  durationSeconds: 8
+  valueMultiplier: 1.45
+  affectsBossAttacks: 0
+  pickupSprite: {fileID: 21300000, guid: 8106b5695e492664b914d28a445243bf, type: 3}
+  hudIconSprite: {fileID: 21300000, guid: 8106b5695e492664b914d28a445243bf, type: 3}
+  accentColor: {r: 1, g: 0.84, b: 0.04, a: 1}
+  pickupSfx: {fileID: 0}
+  spawnWeight: 1

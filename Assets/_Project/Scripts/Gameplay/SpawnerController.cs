@@ -1,6 +1,8 @@
+using System.Collections.Generic;
 using UnityEngine;
 using Arixu.Core;
 using Arixu.Data;
+using Arixu.Player;
 
 namespace Arixu.Gameplay
 {
@@ -20,6 +22,16 @@ namespace Arixu.Gameplay
         [SerializeField] private BossController2D bossPrefab;
         [SerializeField] private BossProjectile2D bossProjectilePrefab;
 
+        [Header("Pluses (Power-Ups) y Drops de Armas Aleatorios")]
+        [SerializeField] private PowerUpPickup powerUpPickupPrefab;
+        [SerializeField] private List<PowerUpData> availablePowerUps = new List<PowerUpData>();
+        [SerializeField] private WeaponDropPickup weaponDropPrefab;
+        [SerializeField] private List<WeaponConfig> randomWeaponDrops = new List<WeaponConfig>();
+        [Tooltip("Si está activo, evita soltar exactamente la misma arma que ImArixu lleva equipada (si hay otras opciones).")]
+        [SerializeField] private bool avoidRepeatingEquippedWeapon = true;
+        [SerializeField, Range(3f, 25f)] private float minSecondsBetweenPowerUps = 8.5f;
+        [SerializeField, Range(4f, 30f)] private float minSecondsBetweenWeaponDrops = 11.0f;
+
         [Header("Referencias de Escena (para cambiar fondo y suelo por nivel)")]
         [SerializeField] private SpriteRenderer backgroundRenderer;
         [SerializeField] private SpriteRenderer groundRenderer;
@@ -32,7 +44,10 @@ namespace Arixu.Gameplay
 
         private Camera mainCamera;
         private float spawnTimer;
+        private float powerUpCooldownTimer = 3.5f;
+        private float weaponDropCooldownTimer = 5.0f;
         private LevelConfig activeConfig;
+        private PlayerController2D cachedPlayer;
 
         private void Awake()
         {
@@ -128,21 +143,33 @@ namespace Arixu.Gameplay
                 return;
             }
 
+            if (powerUpCooldownTimer > 0f) powerUpCooldownTimer = Mathf.Max(0f, powerUpCooldownTimer - Time.deltaTime);
+            if (weaponDropCooldownTimer > 0f) weaponDropCooldownTimer = Mathf.Max(0f, weaponDropCooldownTimer - Time.deltaTime);
+
             spawnTimer -= Time.deltaTime;
             if (spawnTimer <= 0f)
             {
-                // Durante un jefe, reducimos el spam a curaciones ocasionales y billetes de apoyo
+                // Durante un jefe, soltamos apoyos ocasionales: curaciones, power-ups, armas o billetes
                 if (GameManager.Instance != null && GameManager.Instance.IsBossFightActive)
                 {
-                    if (heartPickupPrefab != null && GameManager.Instance.CurrentLives < GameManager.Instance.MaxLives && Random.value < 0.45f)
+                    float roll = Random.value;
+                    if (heartPickupPrefab != null && GameManager.Instance.CurrentLives < GameManager.Instance.MaxLives && roll < 0.40f)
                     {
                         SpawnHeartPickup();
+                    }
+                    else if (CanSpawnPowerUp() && roll < 0.58f)
+                    {
+                        SpawnRandomPowerUp();
+                    }
+                    else if (CanSpawnWeaponDrop() && roll < 0.72f)
+                    {
+                        SpawnRandomWeaponDrop();
                     }
                     else if (coinPrefab != null)
                     {
                         SpawnCoin();
                     }
-                    spawnTimer = 4.2f;
+                    spawnTimer = 4.0f;
                 }
                 else
                 {
@@ -169,12 +196,17 @@ namespace Arixu.Gameplay
             float hazardW = activeConfig != null ? activeConfig.hazardWeight : 40f;
             float flyingW = activeConfig != null ? activeConfig.flyingEnemyWeight : 12f;
             float heartW = activeConfig != null ? activeConfig.heartPickupWeight : 8f;
+            float powerUpW = activeConfig != null ? activeConfig.powerUpWeight : 6f;
+            float weaponW = activeConfig != null ? activeConfig.weaponDropWeight : 4.5f;
 
             // Solo spawnear vida extra si el jugador ha perdido al menos una vida
             bool canSpawnHeart = heartPickupPrefab != null
                 && GameManager.Instance != null
                 && GameManager.Instance.CurrentLives < GameManager.Instance.MaxLives;
             if (!canSpawnHeart) heartW = 0f;
+
+            if (!CanSpawnPowerUp()) powerUpW = 0f;
+            if (!CanSpawnWeaponDrop()) weaponW = 0f;
 
             // Respetar el máximo de helicópteros simultáneos en pantalla
             int maxFlying = activeConfig != null ? activeConfig.maxActiveFlyingEnemies : 1;
@@ -186,7 +218,7 @@ namespace Arixu.Gameplay
             if (coinPrefab == null) coinW = 0f;
             if (fallingHazardPrefab == null) hazardW = 0f;
 
-            float totalWeight = coinW + hazardW + flyingW + heartW;
+            float totalWeight = coinW + hazardW + flyingW + heartW + powerUpW + weaponW;
             if (totalWeight <= 0f) return;
 
             float roll = Random.Range(0f, totalWeight);
@@ -210,8 +242,130 @@ namespace Arixu.Gameplay
                 SpawnFlyingEnemy();
                 return;
             }
+            roll -= flyingW;
 
-            SpawnHeartPickup();
+            if (roll < heartW)
+            {
+                SpawnHeartPickup();
+                return;
+            }
+            roll -= heartW;
+
+            if (roll < powerUpW)
+            {
+                SpawnRandomPowerUp();
+                return;
+            }
+
+            SpawnRandomWeaponDrop();
+        }
+
+        private bool CanSpawnPowerUp()
+        {
+            return powerUpCooldownTimer <= 0f
+                && powerUpPickupPrefab != null
+                && availablePowerUps != null
+                && availablePowerUps.Count > 0;
+        }
+
+        private bool CanSpawnWeaponDrop()
+        {
+            return weaponDropCooldownTimer <= 0f
+                && weaponDropPrefab != null
+                && randomWeaponDrops != null
+                && randomWeaponDrops.Count > 0;
+        }
+
+        private void SpawnRandomPowerUp()
+        {
+            PowerUpData chosen = PickWeightedPowerUp();
+            if (chosen == null || powerUpPickupPrefab == null) return;
+
+            Vector3 pos = GetRandomTopSpawnPosition();
+            PowerUpPickup pickup = Instantiate(powerUpPickupPrefab, pos, Quaternion.identity);
+            float speed = activeConfig != null ? activeConfig.collectibleFallSpeed * 0.86f : 2.8f;
+            pickup.Configure(chosen, speed);
+            powerUpCooldownTimer = minSecondsBetweenPowerUps;
+        }
+
+        private PowerUpData PickWeightedPowerUp()
+        {
+            if (availablePowerUps == null || availablePowerUps.Count == 0) return null;
+
+            float total = 0f;
+            for (int i = 0; i < availablePowerUps.Count; i++)
+            {
+                if (availablePowerUps[i] != null) total += Mathf.Max(0.05f, availablePowerUps[i].spawnWeight);
+            }
+            if (total <= 0f) return null;
+
+            float roll = Random.Range(0f, total);
+            for (int i = 0; i < availablePowerUps.Count; i++)
+            {
+                PowerUpData item = availablePowerUps[i];
+                if (item == null) continue;
+                roll -= Mathf.Max(0.05f, item.spawnWeight);
+                if (roll <= 0f) return item;
+            }
+            return availablePowerUps[availablePowerUps.Count - 1];
+        }
+
+        private void SpawnRandomWeaponDrop()
+        {
+            WeaponConfig chosen = PickWeightedWeaponDrop();
+            if (chosen == null || weaponDropPrefab == null) return;
+
+            Vector3 pos = GetRandomTopSpawnPosition();
+            WeaponDropPickup drop = Instantiate(weaponDropPrefab, pos, Quaternion.identity);
+            float speed = activeConfig != null ? activeConfig.collectibleFallSpeed * 0.82f : 2.65f;
+            drop.Configure(chosen, speed);
+            weaponDropCooldownTimer = minSecondsBetweenWeaponDrops;
+        }
+
+        private WeaponConfig PickWeightedWeaponDrop()
+        {
+            if (randomWeaponDrops == null || randomWeaponDrops.Count == 0) return null;
+
+            if (cachedPlayer == null)
+            {
+#if UNITY_6000_0_OR_NEWER
+                cachedPlayer = FindAnyObjectByType<PlayerController2D>();
+#else
+                cachedPlayer = FindObjectOfType<PlayerController2D>();
+#endif
+            }
+
+            WeaponConfig equipped = cachedPlayer != null ? cachedPlayer.CurrentWeapon : null;
+            var candidates = new List<WeaponConfig>(randomWeaponDrops.Count);
+            for (int i = 0; i < randomWeaponDrops.Count; i++)
+            {
+                WeaponConfig w = randomWeaponDrops[i];
+                if (w == null || !w.includeInRandomDrops) continue;
+                if (avoidRepeatingEquippedWeapon && w == equipped) continue;
+                candidates.Add(w);
+            }
+
+            // Si todas estaban filtradas (solo había 1 arma), permitimos el pool completo
+            if (candidates.Count == 0)
+            {
+                for (int i = 0; i < randomWeaponDrops.Count; i++)
+                {
+                    WeaponConfig w = randomWeaponDrops[i];
+                    if (w != null && w.includeInRandomDrops) candidates.Add(w);
+                }
+            }
+
+            float total = 0f;
+            for (int i = 0; i < candidates.Count; i++) total += Mathf.Max(0.1f, candidates[i].dropWeight);
+            if (total <= 0f) return null;
+
+            float roll = Random.Range(0f, total);
+            for (int i = 0; i < candidates.Count; i++)
+            {
+                roll -= Mathf.Max(0.1f, candidates[i].dropWeight);
+                if (roll <= 0f) return candidates[i];
+            }
+            return candidates[candidates.Count - 1];
         }
 
         private void SpawnCoin()
@@ -284,12 +438,16 @@ namespace Arixu.Gameplay
             foreach (var f in FindObjectsByType<FlyingEnemy>(FindObjectsSortMode.None)) Destroy(f.gameObject);
             foreach (var bp in FindObjectsByType<BossProjectile2D>(FindObjectsSortMode.None)) Destroy(bp.gameObject);
             foreach (var b in FindObjectsByType<BossController2D>(FindObjectsSortMode.None)) Destroy(b.gameObject);
+            foreach (var pu in FindObjectsByType<PowerUpPickup>(FindObjectsSortMode.None)) Destroy(pu.gameObject);
+            foreach (var wd in FindObjectsByType<WeaponDropPickup>(FindObjectsSortMode.None)) Destroy(wd.gameObject);
 #else
             foreach (var h in FindObjectsOfType<FallingHazard>()) Destroy(h.gameObject);
             foreach (var c in FindObjectsOfType<Collectible>()) Destroy(c.gameObject);
             foreach (var f in FindObjectsOfType<FlyingEnemy>()) Destroy(f.gameObject);
             foreach (var bp in FindObjectsOfType<BossProjectile2D>()) Destroy(bp.gameObject);
             foreach (var b in FindObjectsOfType<BossController2D>()) Destroy(b.gameObject);
+            foreach (var pu in FindObjectsOfType<PowerUpPickup>()) Destroy(pu.gameObject);
+            foreach (var wd in FindObjectsOfType<WeaponDropPickup>()) Destroy(wd.gameObject);
 #endif
         }
     }

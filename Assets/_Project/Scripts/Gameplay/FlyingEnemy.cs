@@ -1,6 +1,7 @@
 using System;
 using UnityEngine;
 using Arixu.Core;
+using Arixu.Data;
 using Arixu.Player;
 
 namespace Arixu.Gameplay
@@ -164,7 +165,12 @@ namespace Arixu.Gameplay
             PlayerController2D player = other.GetComponent<PlayerController2D>();
             if (player != null)
             {
-                player.TakeDamage(contactDamage);
+                if (PowerUpManager.Instance != null && PowerUpManager.Instance.ShouldIgnoreDamage(DamageSourceKind.FlyingEnemy))
+                {
+                    SimpleParticleBurst.Spawn(transform.position, new Color(0.68f, 0.45f, 1f), 6, 3.2f, 0.25f);
+                    return;
+                }
+                player.TakeDamage(contactDamage, DamageSourceKind.FlyingEnemy);
                 SimpleParticleBurst.Spawn(transform.position, Color.red, 12, 4.5f);
             }
         }

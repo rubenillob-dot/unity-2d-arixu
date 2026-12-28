@@ -79,6 +79,7 @@ namespace Arixu.Core
         public event Action<bool> OnPauseChanged;                 // (isPaused)
         public event Action OnGameOver;
         public event Action<float> OnAttackCooldownChanged;       // (normalizedRemaining 0..1)
+        public event Action<string, Color> OnHudAnnouncement;     // (bannerText, accentColor)
 
         private int currentLevelStartScore;
         private int pendingStartLevelIndex;
@@ -336,6 +337,12 @@ namespace Arixu.Core
         public void NotifyActiveWeaponChanged(WeaponConfig weapon)
         {
             OnActiveWeaponChanged?.Invoke(weapon);
+        }
+
+        public void NotifyHudAnnouncement(string message, Color color)
+        {
+            if (string.IsNullOrEmpty(message)) return;
+            OnHudAnnouncement?.Invoke(message, color);
         }
 
         public void NotifySkinChanged(CharacterSkinConfig skin)

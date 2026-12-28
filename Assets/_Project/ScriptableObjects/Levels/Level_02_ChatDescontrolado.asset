@@ -27,13 +27,15 @@ MonoBehaviour:
   collectibleFallSpeed: 3.8
   flyingEnemySpeed: 4.4
   maxActiveFlyingEnemies: 2
-  flyingEnemyMinY: 0.6
-  flyingEnemyMaxY: 2.5
+  flyingEnemyMinY: 0.8
+  flyingEnemyMaxY: 3.4
   flyingEnemiesDropHazards: 1
   coinWeight: 42
   hazardWeight: 42
   flyingEnemyWeight: 18
   heartPickupWeight: 9
+  powerUpWeight: 7.5
+  weaponDropWeight: 6
   coinPoints: 15
   billValue: 10
   hazardDestroyPoints: 20

@@ -155,8 +155,8 @@ MonoBehaviour:
   hazardPrefab: {fileID: 0}
   bossProjectilePrefab: {fileID: 0}
   bonusBillPrefab: {fileID: 0}
-  arenaHalfWidth: 6.4
-  hoverBaseY: 1.65
+  arenaHalfWidth: 8.15
+  hoverBaseY: 2.35
   entryOffsetOutsideLeft: 2.4
   hitSfx: {fileID: 0}
   defeatSfx: {fileID: 0}

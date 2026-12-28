@@ -27,6 +27,7 @@ namespace Arixu.EditorTools
         private const string ScenesFolder = "Assets/_Project/Scenes";
         private const string LevelsFolder = "Assets/_Project/ScriptableObjects/Levels";
         private const string WeaponsFolder = "Assets/_Project/ScriptableObjects/Weapons";
+        private const string PowerUpsFolder = "Assets/_Project/ScriptableObjects/PowerUps";
         private const string BossesFolder = "Assets/_Project/ScriptableObjects/Bosses";
         private const string SkinsFolder = "Assets/_Project/ScriptableObjects/Skins";
         private const string FontsFolder = "Assets/_Project/UI/Fonts";
@@ -41,6 +42,8 @@ namespace Arixu.EditorTools
             public BanProjectile2D BanProjectile;
             public Collectible Coin;
             public Collectible HeartPickup;
+            public PowerUpPickup PowerUpPickup;
+            public WeaponDropPickup WeaponDropPickup;
             public FallingHazard Hazard;
             public FlyingEnemy Helicopter;
             public BossController2D Boss;
@@ -54,6 +57,7 @@ namespace Arixu.EditorTools
             EnsureFolderExists(ScenesFolder);
             EnsureFolderExists(LevelsFolder);
             EnsureFolderExists(WeaponsFolder);
+            EnsureFolderExists(PowerUpsFolder);
             EnsureFolderExists(BossesFolder);
             EnsureFolderExists(SkinsFolder);
             EnsureFolderExists(FontsFolder);
@@ -67,6 +71,7 @@ namespace Arixu.EditorTools
             ArtAssetRegistry art = ArixuIncomingArtImporter.SyncIncomingArt(false);
             List<CharacterSkinConfig> skins = BuildOrUpdateSkinConfigs(art);
             List<WeaponConfig> weapons = BuildOrUpdateWeaponConfigs(art);
+            List<PowerUpData> powerUps = BuildOrUpdatePowerUpConfigs(art);
             List<BossConfig> bosses = BuildOrUpdateBossConfigs(art);
             List<LevelConfig> levels = BuildOrUpdateLevelConfigs(art, bosses);
 
@@ -91,13 +96,14 @@ namespace Arixu.EditorTools
 
             // Dejar MainMenu.unity abierta como escena inicial garantizada
             EditorSceneManager.OpenScene(mainMenuPath, OpenSceneMode.Single);
-            Debug.Log("[Arixu Builder] ¡Proyecto actualizado! Combate jefes (pala/BAN/parry), tecla BAN=B, tienda de estilos con billetes ($0/$50/$120) y tipografía TextMeshPro SDF 2048x2048.");
+            Debug.Log("[Arixu Builder] ¡Proyecto actualizado! Escala equilibrada, arena ampliada, power-ups aleatorios y drops de armas en partida.");
         }
 
         [MenuItem("Tools/Arixu/3. Rebuild GameScene Only", false, 30)]
         public static void RebuildGameSceneOnly()
         {
             EnsureFolderExists(WeaponsFolder);
+            EnsureFolderExists(PowerUpsFolder);
             EnsureFolderExists(BossesFolder);
             EnsureFolderExists(SkinsFolder);
             EnsureFolderExists(FontsFolder);
@@ -108,6 +114,7 @@ namespace Arixu.EditorTools
             ArtAssetRegistry art = ArixuIncomingArtImporter.SyncIncomingArt(false);
             List<CharacterSkinConfig> skins = BuildOrUpdateSkinConfigs(art);
             List<WeaponConfig> weapons = BuildOrUpdateWeaponConfigs(art);
+            List<PowerUpData> powerUps = BuildOrUpdatePowerUpConfigs(art);
             List<BossConfig> bosses = BuildOrUpdateBossConfigs(art);
             List<LevelConfig> levels = BuildOrUpdateLevelConfigs(art, bosses);
             AssetDatabase.SaveAssets();
@@ -120,7 +127,7 @@ namespace Arixu.EditorTools
 
             AssetDatabase.SaveAssets();
             EditorSceneManager.OpenScene(gameScenePath, OpenSceneMode.Single);
-            Debug.Log("[Arixu Builder] GameScene reconstruida y abierta.");
+            Debug.Log("[Arixu Builder] GameScene reconstruida con escala equilibrada, power-ups y drops de armas.");
         }
 
         private static void ConfigurePlayerSettings()
@@ -289,30 +296,36 @@ namespace Arixu.EditorTools
             {
                 CreateOrUpdateWeapon($"{WeaponsFolder}/Weapon_05_MartilloBan.asset",
                     "ban_hammer", "Martillo BAN", "El martillo icónico de ImArixu: lanzamiento lento giratorio con arco y 5 HP de daño.",
-                    art.attackBan, new Color(0.18f, 0.92f, 0.35f), 5, 1.15f, 7.8f, 540f, 1.05f, 1, 0f, false, 3.2f, 0),
+                    art.attackBan, new Color(0.18f, 0.92f, 0.35f), 5, 1.15f, 7.8f, 540f, 1.05f, 1, 0f, false, 3.2f, 0,
+                    meleeDmg: 1, meleeRangeMult: 1.05f, includeInDrops: true, dropWeight: 0.7f),
 
                 CreateOrUpdateWeapon($"{WeaponsFolder}/Weapon_01_PalaPadel.asset",
                     "padel_racket", "Pala de Pádel", "Rápida y equilibrada para esquivar y rematar en el aire.",
-                    art.weaponPadel, new Color(0.65f, 0.35f, 1f), 1, 0.85f, 14f, 540f, 0.9f, 1, 0f, false, 0f, 0),
+                    art.weaponPadel, new Color(0.65f, 0.35f, 1f), 1, 0.85f, 14f, 540f, 0.9f, 1, 0f, false, 0f, 0,
+                    meleeDmg: 1, meleeRangeMult: 1.15f, includeInDrops: true, dropWeight: 1.1f),
 
                 CreateOrUpdateWeapon($"{WeaponsFolder}/Weapon_02_Mancuerna.asset",
                     "gym_dumbbell", "Mancuerna Doble", "Lanza 2 mancuernas en abanico para cubrir más cielo.",
-                    art.weaponDumbbell, new Color(0.22f, 0.78f, 1f), 1, 1.1f, 12.8f, 680f, 0.85f, 2, 16f, false, 0f, 25),
+                    art.weaponDumbbell, new Color(0.22f, 0.78f, 1f), 1, 1.1f, 12.8f, 680f, 0.85f, 2, 16f, false, 0f, 25,
+                    meleeDmg: 1, meleeRangeMult: 1.0f, includeInDrops: true, dropWeight: 1.15f),
 
                 CreateOrUpdateWeapon($"{WeaponsFolder}/Weapon_03_Kettlebell.asset",
                     "gym_kettlebell", "Pesa Rusa 16kg", "Impacto pesado (daño 2) con ligero arco demoledor contra jefes.",
-                    art.weaponKettlebell, new Color(1f, 0.78f, 0.15f), 2, 1.35f, 14.5f, 420f, 0.95f, 1, 0f, false, 4.5f, 50),
+                    art.weaponKettlebell, new Color(1f, 0.78f, 0.15f), 2, 1.35f, 14.5f, 420f, 0.95f, 1, 0f, false, 4.5f, 50,
+                    meleeDmg: 2, meleeRangeMult: 1.05f, includeInDrops: true, dropWeight: 1.0f),
 
                 CreateOrUpdateWeapon($"{WeaponsFolder}/Weapon_04_DiscoGym.asset",
                     "gym_plate", "Disco Olímpico 20kg", "Disco perforante que atraviesa peligros y golpea fuerte (daño 2).",
-                    art.weaponWeightPlate, new Color(0.95f, 0.25f, 0.25f), 2, 1.5f, 12.5f, 760f, 1.0f, 1, 0f, true, 0f, 80)
+                    art.weaponWeightPlate, new Color(0.95f, 0.25f, 0.25f), 2, 1.5f, 12.5f, 760f, 1.0f, 1, 0f, true, 0f, 80,
+                    meleeDmg: 2, meleeRangeMult: 1.12f, includeInDrops: true, dropWeight: 0.9f)
             };
         }
 
         private static WeaponConfig CreateOrUpdateWeapon(
             string assetPath, string id, string displayName, string description, Sprite sprite,
             Color burstCol, int damage, float cooldown, float speed, float spin, float scale,
-            int count, float spread, bool piercing, float gravityPull, int unlockCost)
+            int count, float spread, bool piercing, float gravityPull, int unlockCost,
+            int meleeDmg = 1, float meleeRangeMult = 1f, bool includeInDrops = true, float dropWeight = 1f)
         {
             WeaponConfig cfg = AssetDatabase.LoadAssetAtPath<WeaponConfig>(assetPath);
             if (cfg == null)
@@ -337,7 +350,64 @@ namespace Arixu.EditorTools
             cfg.spreadAngle = spread;
             cfg.piercing = piercing;
             cfg.gravityPull = gravityPull;
+            cfg.meleeDamage = meleeDmg;
+            cfg.meleeRangeMultiplier = meleeRangeMult;
+            cfg.includeInRandomDrops = includeInDrops;
+            cfg.dropWeight = dropWeight;
             cfg.unlockCostBills = unlockCost;
+
+            EditorUtility.SetDirty(cfg);
+            return cfg;
+        }
+
+        private static List<PowerUpData> BuildOrUpdatePowerUpConfigs(ArtAssetRegistry art)
+        {
+            return new List<PowerUpData>
+            {
+                CreateOrUpdatePowerUp($"{PowerUpsFolder}/PowerUp_01_SuperSalto.asset",
+                    "super_jump", "Súper Salto", "SÚPER SALTO",
+                    "Multiplica la fuerza y altura de salto (+38%) durante 8 segundos.",
+                    PowerUpType.SuperJump, 8f, 1.38f, false,
+                    art.powerUpSuperJump, new Color(0f, 0.9f, 1f), 1.0f),
+
+                CreateOrUpdatePowerUp($"{PowerUpsFolder}/PowerUp_02_VelocidadExtra.asset",
+                    "speed_boost", "Velocidad Extra", "VELOCIDAD",
+                    "Aumenta la velocidad de carrera horizontal (+45%) durante 8 segundos.",
+                    PowerUpType.SpeedBoost, 8f, 1.45f, false,
+                    art.powerUpSpeedBoost, new Color(1f, 0.84f, 0.04f), 1.0f),
+
+                CreateOrUpdatePowerUp($"{PowerUpsFolder}/PowerUp_03_Invisibilidad.asset",
+                    "invisibility", "Invisibilidad", "INVISIBLE",
+                    "Modo fantasma (alpha 0.34): ignora peligros/bombas y enemigos normales durante 7 segundos (NO anula ataques de Jefes).",
+                    PowerUpType.Invisibility, 7f, 0.34f, false,
+                    art.powerUpInvisibility, new Color(0.69f, 0.34f, 1f), 0.8f)
+            };
+        }
+
+        private static PowerUpData CreateOrUpdatePowerUp(
+            string assetPath, string id, string displayName, string shortLabel, string description,
+            PowerUpType type, float duration, float valueMult, bool affectsBoss,
+            Sprite sprite, Color accentCol, float weight)
+        {
+            PowerUpData cfg = AssetDatabase.LoadAssetAtPath<PowerUpData>(assetPath);
+            if (cfg == null)
+            {
+                cfg = ScriptableObject.CreateInstance<PowerUpData>();
+                AssetDatabase.CreateAsset(cfg, assetPath);
+            }
+
+            cfg.powerUpId = id;
+            cfg.displayName = displayName;
+            cfg.hudShortLabel = shortLabel;
+            cfg.description = description;
+            cfg.powerUpType = type;
+            cfg.durationSeconds = duration;
+            cfg.valueMultiplier = valueMult;
+            cfg.affectsBossAttacks = affectsBoss;
+            cfg.pickupSprite = sprite;
+            cfg.hudIconSprite = sprite;
+            cfg.accentColor = accentCol;
+            cfg.spawnWeight = weight;
 
             EditorUtility.SetDirty(cfg);
             return cfg;
@@ -407,19 +477,19 @@ namespace Arixu.EditorTools
                     $"{LevelsFolder}/Level_01_DirectoTranquilo.asset",
                     1, "Directo Tranquilo", art.backgroundLevel1, Color.white, Color.white,
                     120, 1.15f, 0.72f, 4.3f, 3.2f, 3.6f, 1, false,
-                    48f, 36f, 12f, 8f, 10, 5, 15, 30, bosses.Count > 0 ? bosses[0] : null),
+                    48f, 36f, 12f, 8f, 6f, 5f, 10, 5, 15, 30, bosses.Count > 0 ? bosses[0] : null),
 
                 CreateOrUpdateLevel(
                     $"{LevelsFolder}/Level_02_ChatDescontrolado.asset",
                     2, "Chat Descontrolado", art.backgroundLevel2, Color.white, new Color(0.95f, 0.85f, 1f),
                     380, 0.92f, 0.54f, 5.4f, 3.8f, 4.4f, 2, true,
-                    42f, 42f, 18f, 9f, 15, 10, 20, 40, bosses.Count > 1 ? bosses[1] : null),
+                    42f, 42f, 18f, 9f, 7.5f, 6f, 15, 10, 20, 40, bosses.Count > 1 ? bosses[1] : null),
 
                 CreateOrUpdateLevel(
                     $"{LevelsFolder}/Level_03_CaosTotal.asset",
                     3, "Caos Total en Stream", art.backgroundLevel3, Color.white, new Color(1f, 0.82f, 0.78f),
                     750, 0.76f, 0.42f, 6.4f, 4.3f, 5.1f, 3, true,
-                    38f, 46f, 24f, 10f, 20, 15, 25, 50, bosses.Count > 2 ? bosses[2] : null)
+                    38f, 46f, 24f, 10f, 9f, 7f, 20, 15, 25, 50, bosses.Count > 2 ? bosses[2] : null)
             };
         }
 
@@ -442,6 +512,8 @@ namespace Arixu.EditorTools
             float hazardW,
             float flyingW,
             float heartW,
+            float powerUpW,
+            float weaponDropW,
             int coinPts,
             int billVal,
             int hazardPts,
@@ -469,13 +541,15 @@ namespace Arixu.EditorTools
             cfg.collectibleFallSpeed = collectibleSpeed;
             cfg.flyingEnemySpeed = flyingSpeed;
             cfg.maxActiveFlyingEnemies = maxFlying;
-            cfg.flyingEnemyMinY = 0.6f;
-            cfg.flyingEnemyMaxY = 2.5f;
+            cfg.flyingEnemyMinY = 0.8f;
+            cfg.flyingEnemyMaxY = 3.4f;
             cfg.flyingEnemiesDropHazards = flyingDrops;
             cfg.coinWeight = coinW;
             cfg.hazardWeight = hazardW;
             cfg.flyingEnemyWeight = flyingW;
             cfg.heartPickupWeight = heartW;
+            cfg.powerUpWeight = powerUpW;
+            cfg.weaponDropWeight = weaponDropW;
             cfg.coinPoints = coinPts;
             cfg.billValue = billVal;
             cfg.hazardDestroyPoints = hazardPts;
@@ -510,13 +584,13 @@ namespace Arixu.EditorTools
             GameObject banPrefabGo = SaveAndDestroyTempPrefab(banGo, $"{PrefabsFolder}/Projectile_Ban.prefab");
             bundle.BanProjectile = banPrefabGo.GetComponent<BanProjectile2D>();
 
-            // 2. Jugador ImArixu (escala protagonista ~2.55 con colliders y pies alineados al suelo)
+            // 2. Jugador ImArixu (escala equilibrada ~1.95 con más espacio horizontal/vertical en cámara 5.4)
             GameObject playerGo = new GameObject("Player_ImArixu");
             playerGo.tag = GameTagsAndLayers.TagPlayer;
             SetLayerSafe(playerGo, GameTagsAndLayers.LayerPlayer);
 
             Sprite defaultPlayerSprite = art.skinPadelIdle != null ? art.skinPadelIdle : art.playerImArixu;
-            GameObject visualGo = CreateSpriteObject("Visual", defaultPlayerSprite, GameTagsAndLayers.SortingPlayer, 10, 2.55f);
+            GameObject visualGo = CreateSpriteObject("Visual", defaultPlayerSprite, GameTagsAndLayers.SortingPlayer, 10, 1.95f);
             visualGo.transform.SetParent(playerGo.transform, false);
             SpriteRenderer playerSr = visualGo.GetComponent<SpriteRenderer>();
 
@@ -526,27 +600,36 @@ namespace Arixu.EditorTools
             playerRb.collisionDetectionMode = CollisionDetectionMode2D.Continuous;
 
             BoxCollider2D playerCol = playerGo.AddComponent<BoxCollider2D>();
-            playerCol.size = new Vector2(1.15f, 2.32f);
-            playerCol.offset = new Vector2(0f, -0.06f);
+            playerCol.size = new Vector2(0.90f, 1.78f);
+            playerCol.offset = new Vector2(0f, -0.04f);
 
             GameObject groundCheck = new GameObject("GroundCheck");
             groundCheck.transform.SetParent(playerGo.transform, false);
-            groundCheck.transform.localPosition = new Vector3(0f, -1.24f, 0f);
+            groundCheck.transform.localPosition = new Vector3(0f, -0.95f, 0f);
 
             GameObject attackOrigin = new GameObject("AttackOrigin");
             attackOrigin.transform.SetParent(playerGo.transform, false);
-            attackOrigin.transform.localPosition = new Vector3(0f, 1.32f, 0f);
+            attackOrigin.transform.localPosition = new Vector3(0f, 1.02f, 0f);
 
             PadelSwingHitbox2D swingHitbox = playerGo.AddComponent<PadelSwingHitbox2D>();
+            SerializedObject swingSo = new SerializedObject(swingHitbox);
+            swingSo.FindProperty("swingOffset").vector2Value = new Vector2(0.72f, 0.35f);
+            swingSo.FindProperty("swingRadius").floatValue = 1.90f;
+            swingSo.ApplyModifiedPropertiesWithoutUndo();
 
             PlayerController2D playerCtrl = playerGo.AddComponent<PlayerController2D>();
             SerializedObject playerSo = new SerializedObject(playerCtrl);
+            playerSo.FindProperty("moveSpeed").floatValue = 9.4f;
+            playerSo.FindProperty("jumpForce").floatValue = 14.2f;
+            playerSo.FindProperty("horizontalMargin").floatValue = 0.75f;
             playerSo.FindProperty("swingHitbox").objectReferenceValue = swingHitbox;
             playerSo.FindProperty("groundCheckPoint").objectReferenceValue = groundCheck.transform;
-            playerSo.FindProperty("groundCheckSize").vector2Value = new Vector2(1.05f, 0.22f);
+            playerSo.FindProperty("groundCheckSize").vector2Value = new Vector2(0.84f, 0.22f);
             playerSo.FindProperty("attackOrigin").objectReferenceValue = attackOrigin.transform;
             playerSo.FindProperty("banProjectilePrefab").objectReferenceValue = bundle.BanProjectile;
             playerSo.FindProperty("spriteRenderer").objectReferenceValue = playerSr;
+            playerSo.FindProperty("restrictCyclingToCollectedInRun").boolValue = true;
+            playerSo.FindProperty("showEquippedWeaponAtOrigin").boolValue = true;
             SerializedProperty weaponsProp = playerSo.FindProperty("availableWeapons");
             weaponsProp.arraySize = weapons.Count;
             for (int i = 0; i < weapons.Count; i++)
@@ -573,8 +656,8 @@ namespace Arixu.EditorTools
 
             bundle.Player = SaveAndDestroyTempPrefab(playerGo, $"{PrefabsFolder}/Player_ImArixu.prefab");
 
-            // 3. Compañero Simba (escala aumentada ~1.65 para protagonismo claro junto a ImArixu)
-            GameObject simbaGo = CreateSpriteObject("Companion_Simba", art.companionSimba, GameTagsAndLayers.SortingPlayer, 8, 1.65f);
+            // 3. Compañero Simba (escala equilibrada ~1.28 proporcional a ImArixu)
+            GameObject simbaGo = CreateSpriteObject("Companion_Simba", art.companionSimba, GameTagsAndLayers.SortingPlayer, 8, 1.28f);
             CircleCollider2D simbaCol = simbaGo.AddComponent<CircleCollider2D>();
             simbaCol.isTrigger = true;
             simbaCol.radius = 0.42f;
@@ -651,6 +734,36 @@ namespace Arixu.EditorTools
             bossGo.AddComponent<BossController2D>();
             bundle.Boss = SaveAndDestroyTempPrefab(bossGo, $"{PrefabsFolder}/Boss_Modular.prefab").GetComponent<BossController2D>();
 
+            // 10. Pickup Power-Up Temporal (Súper Salto, Velocidad Extra, Invisibilidad)
+            GameObject puGo = CreateSpriteObject("Pickup_PowerUp", art.powerUpSuperJump, GameTagsAndLayers.SortingGameplay, 8, 0.92f);
+            puGo.tag = GameTagsAndLayers.TagCollectible;
+            SetLayerSafe(puGo, GameTagsAndLayers.LayerCollectible);
+            CircleCollider2D puCol = puGo.AddComponent<CircleCollider2D>();
+            puCol.isTrigger = true;
+            puCol.radius = 0.48f;
+            puGo.AddComponent<PowerUpPickup>();
+            bundle.PowerUpPickup = SaveAndDestroyTempPrefab(puGo, $"{PrefabsFolder}/Pickup_PowerUp.prefab").GetComponent<PowerUpPickup>();
+
+            // 11. Cápsula / Caja de Arma Aleatoria en Partida
+            GameObject wdGo = CreateSpriteObject("Pickup_WeaponDrop", art.weaponDropCrate, GameTagsAndLayers.SortingGameplay, 8, 1.05f);
+            wdGo.tag = GameTagsAndLayers.TagCollectible;
+            SetLayerSafe(wdGo, GameTagsAndLayers.LayerCollectible);
+            CircleCollider2D wdCol = wdGo.AddComponent<CircleCollider2D>();
+            wdCol.isTrigger = true;
+            wdCol.radius = 0.52f;
+            GameObject wdIconObj = new GameObject("WeaponIcon");
+            wdIconObj.transform.SetParent(wdGo.transform, false);
+            SpriteRenderer wdIconSr = wdIconObj.AddComponent<SpriteRenderer>();
+            wdIconSr.sprite = art.weaponDumbbell;
+            wdIconSr.sortingLayerName = GameTagsAndLayers.SortingGameplay;
+            wdIconSr.sortingOrder = 10;
+            WeaponDropPickup wdComp = wdGo.AddComponent<WeaponDropPickup>();
+            SerializedObject wdSo = new SerializedObject(wdComp);
+            wdSo.FindProperty("frameRenderer").objectReferenceValue = wdGo.GetComponent<SpriteRenderer>();
+            wdSo.FindProperty("weaponIconRenderer").objectReferenceValue = wdIconSr;
+            wdSo.ApplyModifiedPropertiesWithoutUndo();
+            bundle.WeaponDropPickup = SaveAndDestroyTempPrefab(wdGo, $"{PrefabsFolder}/Pickup_WeaponDrop.prefab").GetComponent<WeaponDropPickup>();
+
             return bundle;
         }
 
@@ -679,6 +792,28 @@ namespace Arixu.EditorTools
             };
         }
 
+        private static List<PowerUpData> LoadPowerUpsFromDisk()
+        {
+            return new List<PowerUpData>
+            {
+                AssetDatabase.LoadAssetAtPath<PowerUpData>($"{PowerUpsFolder}/PowerUp_01_SuperSalto.asset"),
+                AssetDatabase.LoadAssetAtPath<PowerUpData>($"{PowerUpsFolder}/PowerUp_02_VelocidadExtra.asset"),
+                AssetDatabase.LoadAssetAtPath<PowerUpData>($"{PowerUpsFolder}/PowerUp_03_Invisibilidad.asset")
+            };
+        }
+
+        private static List<WeaponConfig> LoadWeaponsFromDisk()
+        {
+            return new List<WeaponConfig>
+            {
+                AssetDatabase.LoadAssetAtPath<WeaponConfig>($"{WeaponsFolder}/Weapon_05_MartilloBan.asset"),
+                AssetDatabase.LoadAssetAtPath<WeaponConfig>($"{WeaponsFolder}/Weapon_01_PalaPadel.asset"),
+                AssetDatabase.LoadAssetAtPath<WeaponConfig>($"{WeaponsFolder}/Weapon_02_Mancuerna.asset"),
+                AssetDatabase.LoadAssetAtPath<WeaponConfig>($"{WeaponsFolder}/Weapon_03_Kettlebell.asset"),
+                AssetDatabase.LoadAssetAtPath<WeaponConfig>($"{WeaponsFolder}/Weapon_04_DiscoGym.asset")
+            };
+        }
+
         private static PrefabBundle LoadPrefabsFromDisk()
         {
             return new PrefabBundle
@@ -688,6 +823,8 @@ namespace Arixu.EditorTools
                 BanProjectile = AssetDatabase.LoadAssetAtPath<GameObject>($"{PrefabsFolder}/Projectile_Ban.prefab")?.GetComponent<BanProjectile2D>(),
                 Coin = AssetDatabase.LoadAssetAtPath<GameObject>($"{PrefabsFolder}/Collectible_Coin.prefab")?.GetComponent<Collectible>(),
                 HeartPickup = AssetDatabase.LoadAssetAtPath<GameObject>($"{PrefabsFolder}/Pickup_Heart.prefab")?.GetComponent<Collectible>(),
+                PowerUpPickup = AssetDatabase.LoadAssetAtPath<GameObject>($"{PrefabsFolder}/Pickup_PowerUp.prefab")?.GetComponent<PowerUpPickup>(),
+                WeaponDropPickup = AssetDatabase.LoadAssetAtPath<GameObject>($"{PrefabsFolder}/Pickup_WeaponDrop.prefab")?.GetComponent<WeaponDropPickup>(),
                 Hazard = AssetDatabase.LoadAssetAtPath<GameObject>($"{PrefabsFolder}/Hazard_Falling.prefab")?.GetComponent<FallingHazard>(),
                 Helicopter = AssetDatabase.LoadAssetAtPath<GameObject>($"{PrefabsFolder}/Enemy_Helicopter.prefab")?.GetComponent<FlyingEnemy>(),
                 Boss = AssetDatabase.LoadAssetAtPath<GameObject>($"{PrefabsFolder}/Boss_Modular.prefab")?.GetComponent<BossController2D>(),
@@ -969,12 +1106,18 @@ namespace Arixu.EditorTools
             art = LoadArtFromDisk();
             levels = LoadLevelsFromDisk();
             prefabs = LoadPrefabsFromDisk();
+            List<PowerUpData> powerUps = LoadPowerUpsFromDisk();
+            List<WeaponConfig> weapons = LoadWeaponsFromDisk();
             cachedTmpFont = LoadTmpFontFromDisk();
 
             CreateMainCamera();
             CreateEventSystem();
             CreateGameManagerObject(levels);
             CreatePersistentAudioManager();
+
+            // Gestor de Power-Ups temporales en escena
+            GameObject powerUpMgrObj = new GameObject("PowerUpManager");
+            powerUpMgrObj.AddComponent<PowerUpManager>();
 
             // 1. Fondo a pantalla completa adaptable a 16:9 y cualquier móvil Android mediante BackgroundFitter2D
             GameObject bgObj = new GameObject("Background");
@@ -986,39 +1129,39 @@ namespace Arixu.EditorTools
             BackgroundFitter2D bgFitter = bgObj.AddComponent<BackgroundFitter2D>();
             bgFitter.FitNow();
 
-            // 2. Suelo y límites laterales coordinados con Main Camera (orthographicSize = 4.4)
-            // Superficie superior de Ground: -3.95 + (0.64 * 1.4)/2 = -3.502
+            // 2. Suelo y límites laterales ampliados y coordinados con Main Camera (orthographicSize = 5.4)
+            // Superficie superior de Ground: -4.90 + (0.64 * 1.4)/2 = -4.452
             GameObject envRoot = new GameObject("Environment");
 
             GameObject groundObj = new GameObject("Ground");
             groundObj.transform.SetParent(envRoot.transform, false);
-            groundObj.transform.position = new Vector3(0f, -3.95f, 0f);
+            groundObj.transform.position = new Vector3(0f, -4.90f, 0f);
             groundObj.tag = GameTagsAndLayers.TagGround;
             SetLayerSafe(groundObj, GameTagsAndLayers.LayerGround);
             SpriteRenderer groundSr = groundObj.AddComponent<SpriteRenderer>();
             groundSr.sprite = art.ground;
             groundSr.sortingLayerName = GameTagsAndLayers.SortingEnvironment;
             groundSr.sortingOrder = 0;
-            groundObj.transform.localScale = new Vector3(10.0f, 1.4f, 1f);
+            groundObj.transform.localScale = new Vector3(12.5f, 1.4f, 1f);
             BoxCollider2D groundCol = groundObj.AddComponent<BoxCollider2D>();
             groundCol.size = new Vector2(2.56f, 0.64f);
 
-            CreateSideWall(envRoot.transform, "Wall_Left", new Vector3(-8.35f, 0f, 0f));
-            CreateSideWall(envRoot.transform, "Wall_Right", new Vector3(8.35f, 0f, 0f));
+            CreateSideWall(envRoot.transform, "Wall_Left", new Vector3(-10.15f, 0f, 0f));
+            CreateSideWall(envRoot.transform, "Wall_Right", new Vector3(10.15f, 0f, 0f));
 
-            // 3. Instancias del Jugador y Simba pisando exactamente sobre y = -3.502
+            // 3. Instancias del Jugador y Simba pisando exactamente sobre y = -4.452
             GameObject playerInstance = (GameObject)PrefabUtility.InstantiatePrefab(prefabs.Player);
-            playerInstance.transform.position = new Vector3(0f, -2.28f, 0f);
+            playerInstance.transform.position = new Vector3(0f, -3.52f, 0f);
 
             GameObject simbaInstance = (GameObject)PrefabUtility.InstantiatePrefab(prefabs.Simba);
-            simbaInstance.transform.position = new Vector3(-1.95f, -2.80f, 0f);
+            simbaInstance.transform.position = new Vector3(-1.55f, -3.86f, 0f);
             SimbaCompanion2D simbaComp = simbaInstance.GetComponent<SimbaCompanion2D>();
             if (simbaComp != null)
             {
                 SerializedObject simbaSo = new SerializedObject(simbaComp);
                 simbaSo.FindProperty("playerTarget").objectReferenceValue = playerInstance.GetComponent<PlayerController2D>();
-                simbaSo.FindProperty("followOffsetX").floatValue = 1.85f;
-                simbaSo.FindProperty("groundY").floatValue = -2.80f;
+                simbaSo.FindProperty("followOffsetX").floatValue = 1.50f;
+                simbaSo.FindProperty("groundY").floatValue = -3.86f;
                 simbaSo.ApplyModifiedPropertiesWithoutUndo();
             }
 
@@ -1037,6 +1180,15 @@ namespace Arixu.EditorTools
             spawnerSo.FindProperty("heartPickupPrefab").objectReferenceValue = prefabs.HeartPickup;
             spawnerSo.FindProperty("bossPrefab").objectReferenceValue = prefabs.Boss;
             spawnerSo.FindProperty("bossProjectilePrefab").objectReferenceValue = prefabs.BossProjectile;
+            spawnerSo.FindProperty("powerUpPickupPrefab").objectReferenceValue = prefabs.PowerUpPickup;
+            SerializedProperty puListProp = spawnerSo.FindProperty("availablePowerUps");
+            puListProp.arraySize = powerUps.Count;
+            for (int i = 0; i < powerUps.Count; i++) puListProp.GetArrayElementAtIndex(i).objectReferenceValue = powerUps[i];
+            spawnerSo.FindProperty("weaponDropPrefab").objectReferenceValue = prefabs.WeaponDropPickup;
+            SerializedProperty wdListProp = spawnerSo.FindProperty("randomWeaponDrops");
+            wdListProp.arraySize = weapons.Count;
+            for (int i = 0; i < weapons.Count; i++) wdListProp.GetArrayElementAtIndex(i).objectReferenceValue = weapons[i];
+            spawnerSo.FindProperty("avoidRepeatingEquippedWeapon").boolValue = true;
             spawnerSo.FindProperty("backgroundRenderer").objectReferenceValue = bgSr;
             spawnerSo.FindProperty("groundRenderer").objectReferenceValue = groundSr;
             spawnerSo.FindProperty("musicSource").objectReferenceValue = musicSource;
@@ -1147,6 +1299,75 @@ namespace Arixu.EditorTools
 
             TMP_Text banStatusTxt = CreateText(banBox, "BanStatusText", "[ESPACIO] PALA · [B] MARTILLO BAN", 18, FontStyle.Bold, ArixuThemeColors.TextPrimary, new Vector2(32f, 9f), new Vector2(335f, 34f));
 
+            // Panel de Pluses / Power-Ups activos (arriba-izquierda debajo de los corazones, oculto si inactivo)
+            var powerUpTypes = new[] { PowerUpType.SuperJump, PowerUpType.SpeedBoost, PowerUpType.Invisibility };
+            var powerUpIcons = new[] { art.powerUpSuperJump, art.powerUpSpeedBoost, art.powerUpInvisibility };
+            var powerUpLabels = new[] { "SÚPER SALTO", "VELOCIDAD", "INVISIBLE" };
+            var powerUpColors = new[] { ArixuThemeColors.NeonCyan, ArixuThemeColors.ArcadeGold, ArixuThemeColors.NeonPurple };
+            var builtPowerUpSlots = new List<PowerUpHudSlot>();
+
+            for (int i = 0; i < powerUpTypes.Length; i++)
+            {
+                RectTransform slotPanel = CreateAnchoredPanel(safeRoot, $"PowerUpSlot_{powerUpTypes[i]}",
+                    new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f),
+                    new Vector2(24f, -138f - i * 68f), new Vector2(286f, 58f), ArixuThemeColors.WithAlpha(ArixuThemeColors.PanelBase, 0.88f));
+                AddNeonBorder(slotPanel.gameObject, powerUpColors[i], 2f);
+
+                Image puIcon = CreateUiImage(slotPanel, "Icon", powerUpIcons[i], new Vector2(-110f, 0f), new Vector2(44f, 44f));
+                puIcon.preserveAspect = true;
+
+                TextMeshProUGUI puLabel = CreateText(slotPanel, "Label", powerUpLabels[i], 16, FontStyle.Bold, ArixuThemeColors.TextPrimary, new Vector2(-12f, 11f), new Vector2(146f, 22f));
+                puLabel.alignment = TextAlignmentOptions.MidlineLeft;
+
+                TextMeshProUGUI puTimer = CreateText(slotPanel, "Timer", "8.0s", 16, FontStyle.Bold, powerUpColors[i], new Vector2(102f, 11f), new Vector2(66f, 22f));
+                puTimer.alignment = TextAlignmentOptions.MidlineRight;
+
+                GameObject fillBgObj = new GameObject("BarBg");
+                fillBgObj.transform.SetParent(slotPanel, false);
+                Image fillBg = fillBgObj.AddComponent<Image>();
+                fillBg.color = ArixuThemeColors.SubPanel;
+                RectTransform fillBgRt = fillBg.rectTransform;
+                fillBgRt.anchorMin = new Vector2(0f, 0f);
+                fillBgRt.anchorMax = new Vector2(1f, 0f);
+                fillBgRt.pivot = new Vector2(0.5f, 0f);
+                fillBgRt.offsetMin = new Vector2(62f, 8f);
+                fillBgRt.offsetMax = new Vector2(-12f, 20f);
+
+                GameObject fillObj = new GameObject("Fill");
+                fillObj.transform.SetParent(fillBgObj.transform, false);
+                Image puFill = fillObj.AddComponent<Image>();
+                puFill.sprite = AssetDatabase.GetBuiltinExtraResource<Sprite>("UI/Skin/UISprite.psd");
+                puFill.type = Image.Type.Filled;
+                puFill.fillMethod = Image.FillMethod.Horizontal;
+                puFill.fillAmount = 1f;
+                puFill.color = powerUpColors[i];
+                RectTransform puFillRt = puFill.rectTransform;
+                puFillRt.anchorMin = Vector2.zero;
+                puFillRt.anchorMax = Vector2.one;
+                puFillRt.offsetMin = Vector2.zero;
+                puFillRt.offsetMax = Vector2.zero;
+
+                slotPanel.gameObject.SetActive(false);
+                builtPowerUpSlots.Add(new PowerUpHudSlot
+                {
+                    powerUpType = powerUpTypes[i],
+                    root = slotPanel.gameObject,
+                    iconImage = puIcon,
+                    timerFillBar = puFill,
+                    labelText = puLabel,
+                    timerText = puTimer
+                });
+            }
+
+            // Banner de aviso flotante para Power-Ups y Cambio de Arma ("¡NUEVA ARMA: MANCUERNAS!")
+            RectTransform bannerRoot = CreateAnchoredPanel(safeRoot, "AnnouncementBanner",
+                new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
+                new Vector2(0f, -220f), new Vector2(720f, 62f), ArixuThemeColors.PanelBase);
+            AddNeonBorder(bannerRoot.gameObject, ArixuThemeColors.ArcadeGold, 2.5f);
+            Image bannerBg = bannerRoot.GetComponent<Image>();
+            TMP_Text bannerTxt = CreateText(bannerRoot, "AnnouncementText", "¡NUEVA ARMA: MARTILLO BAN!", 26, FontStyle.Bold, ArixuThemeColors.TextPrimary, Vector2.zero, new Vector2(690f, 50f));
+            bannerRoot.gameObject.SetActive(false);
+
             // Controles táctiles Android (visibles también en Editor para pruebas rápidas)
             TouchControlsUI touchControls = BuildTouchControls(safeRoot, art);
 
@@ -1230,6 +1451,21 @@ namespace Arixu.EditorTools
             hudSo.FindProperty("bossBarRoot").objectReferenceValue = bossBarRoot.gameObject;
             hudSo.FindProperty("bossNameText").objectReferenceValue = bossNameTxt;
             hudSo.FindProperty("bossHealthSlider").objectReferenceValue = bossHpSlider;
+            SerializedProperty puSlotsProp = hudSo.FindProperty("powerUpSlots");
+            puSlotsProp.arraySize = builtPowerUpSlots.Count;
+            for (int i = 0; i < builtPowerUpSlots.Count; i++)
+            {
+                SerializedProperty elem = puSlotsProp.GetArrayElementAtIndex(i);
+                elem.FindPropertyRelative("powerUpType").enumValueIndex = (int)builtPowerUpSlots[i].powerUpType;
+                elem.FindPropertyRelative("root").objectReferenceValue = builtPowerUpSlots[i].root;
+                elem.FindPropertyRelative("iconImage").objectReferenceValue = builtPowerUpSlots[i].iconImage;
+                elem.FindPropertyRelative("timerFillBar").objectReferenceValue = builtPowerUpSlots[i].timerFillBar;
+                elem.FindPropertyRelative("labelText").objectReferenceValue = builtPowerUpSlots[i].labelText;
+                elem.FindPropertyRelative("timerText").objectReferenceValue = builtPowerUpSlots[i].timerText;
+            }
+            hudSo.FindProperty("announcementBannerRoot").objectReferenceValue = bannerRoot.gameObject;
+            hudSo.FindProperty("announcementBannerText").objectReferenceValue = bannerTxt;
+            hudSo.FindProperty("announcementBannerBg").objectReferenceValue = bannerBg;
             hudSo.FindProperty("levelProgressSlider").objectReferenceValue = progressSlider;
             hudSo.FindProperty("banCooldownFill").objectReferenceValue = banFillImg;
             hudSo.FindProperty("pauseHudButton").objectReferenceValue = pauseHudBtn;
@@ -1474,12 +1710,15 @@ namespace Arixu.EditorTools
 
             Camera cam = camObj.AddComponent<Camera>();
             cam.orthographic = true;
-            cam.orthographicSize = 4.4f;
+            cam.orthographicSize = 5.4f;
             cam.clearFlags = CameraClearFlags.SolidColor;
             cam.backgroundColor = new Color(0.08f, 0.07f, 0.16f);
 
             camObj.AddComponent<AudioListener>();
-            camObj.AddComponent<AspectRatioCamera2D>();
+            AspectRatioCamera2D aspectCam = camObj.AddComponent<AspectRatioCamera2D>();
+            SerializedObject camSo = new SerializedObject(aspectCam);
+            camSo.FindProperty("baseOrthographicSize").floatValue = 5.4f;
+            camSo.ApplyModifiedPropertiesWithoutUndo();
             camObj.AddComponent<CameraShake2D>();
         }
 

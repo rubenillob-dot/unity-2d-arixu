@@ -29,4 +29,8 @@ MonoBehaviour:
   spreadAngle: 0
   piercing: 1
   gravityPull: 0
+  meleeDamage: 2
+  meleeRangeMultiplier: 1.12
+  includeInRandomDrops: 1
+  dropWeight: 0.9
   unlockCostBills: 80

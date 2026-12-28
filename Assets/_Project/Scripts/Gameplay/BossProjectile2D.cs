@@ -1,5 +1,6 @@
 using UnityEngine;
 using Arixu.Core;
+using Arixu.Data;
 using Arixu.Player;
 
 namespace Arixu.Gameplay
@@ -43,7 +44,7 @@ namespace Arixu.Gameplay
             transform.Rotate(0f, 0f, 320f * Time.deltaTime);
 
             lifeTimer += Time.deltaTime;
-            if (lifeTimer >= maxLifetime || transform.position.y < -6.2f || Mathf.Abs(transform.position.x) > 13f)
+            if (lifeTimer >= maxLifetime || transform.position.y < -6.8f || Mathf.Abs(transform.position.x) > 15f)
             {
                 Destroy(gameObject);
             }
@@ -54,7 +55,12 @@ namespace Arixu.Gameplay
             PlayerController2D player = other.GetComponent<PlayerController2D>();
             if (player != null)
             {
-                player.TakeDamage(damage);
+                if (PowerUpManager.Instance != null && PowerUpManager.Instance.ShouldIgnoreDamage(DamageSourceKind.BossAttack))
+                {
+                    SimpleParticleBurst.Spawn(transform.position, new Color(0.68f, 0.45f, 1f), 6, 3.2f, 0.25f);
+                    return;
+                }
+                player.TakeDamage(damage, DamageSourceKind.BossAttack);
                 SimpleParticleBurst.Spawn(transform.position, new Color(0.95f, 0.22f, 0.85f), 10, 4.2f, 0.35f);
                 Destroy(gameObject);
                 return;

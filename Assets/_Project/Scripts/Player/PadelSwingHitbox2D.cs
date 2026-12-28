@@ -2,6 +2,7 @@ using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using Arixu.Core;
+using Arixu.Data;
 using Arixu.Gameplay;
 
 namespace Arixu.Player
@@ -14,8 +15,8 @@ namespace Arixu.Player
     public class PadelSwingHitbox2D : MonoBehaviour
     {
         [Header("Geometría del Golpe (Parry / Bateo)")]
-        [SerializeField] private Vector2 swingOffset = new Vector2(0.85f, 0.45f);
-        [SerializeField, Range(0.8f, 3.5f)] private float swingRadius = 2.15f;
+        [SerializeField] private Vector2 swingOffset = new Vector2(0.72f, 0.35f);
+        [SerializeField, Range(0.8f, 3.5f)] private float swingRadius = 1.90f;
         [SerializeField, Range(0.08f, 0.35f)] private float activeDuration = 0.20f;
         [SerializeField] private float parryLaunchSpeed = 16.5f;
 
@@ -28,6 +29,8 @@ namespace Arixu.Player
         private Coroutine swingRoutine;
         private int currentFacing = 1;
         private int currentMeleeDamage = 1;
+        private float activeSwingRadius = 1.90f;
+        private Color activeArcColor = new Color(0f, 0.9f, 1f, 0.92f);
         private bool isSwinging;
         private readonly HashSet<GameObject> hitTargetsThisSwing = new HashSet<GameObject>();
 
@@ -35,8 +38,20 @@ namespace Arixu.Player
 
         private void Awake()
         {
+            activeSwingRadius = swingRadius;
+            activeArcColor = arcPrimaryColor;
             EnsureArcVisual();
             if (arcRenderer != null) arcRenderer.enabled = false;
+        }
+
+        public void ApplyWeaponProfile(WeaponConfig weapon)
+        {
+            float rangeMult = weapon != null ? Mathf.Clamp(weapon.meleeRangeMultiplier, 0.75f, 1.45f) : 1f;
+            activeSwingRadius = swingRadius * rangeMult;
+            activeArcColor = weapon != null
+                ? Color.Lerp(arcPrimaryColor, weapon.burstColor, 0.45f)
+                : arcPrimaryColor;
+            activeArcColor.a = 0.92f;
         }
 
         public void ExecuteSwing(int facingDirection, PlayerController2D owner, int meleeDamage = 1)
@@ -60,14 +75,14 @@ namespace Arixu.Player
             {
                 arcRenderer.enabled = true;
                 arcRenderer.flipX = currentFacing < 0;
-                arcRenderer.color = arcPrimaryColor;
+                arcRenderer.color = activeArcColor;
                 arcRenderer.transform.localPosition = new Vector3(swingOffset.x * currentFacing, swingOffset.y, 0f);
-                arcRenderer.transform.localScale = Vector3.one * (swingRadius * 1.15f);
+                arcRenderer.transform.localScale = Vector3.one * (activeSwingRadius * 1.15f);
             }
 
             // Barrido inicial con partículas ligeras
             Vector3 initialCenter = GetWorldSwingCenter();
-            SimpleParticleBurst.Spawn(initialCenter, arcPrimaryColor, 5, 3.2f, 0.2f);
+            SimpleParticleBurst.Spawn(initialCenter, activeArcColor, 5, 3.2f, 0.2f);
 
             while (elapsed < activeDuration)
             {
@@ -81,7 +96,7 @@ namespace Arixu.Player
                     arcRenderer.transform.localRotation = Quaternion.Euler(0f, 0f, Mathf.Lerp(startAngle, endAngle, t));
                     arcRenderer.transform.localPosition = new Vector3(swingOffset.x * currentFacing, swingOffset.y + Mathf.Sin(t * Mathf.PI) * 0.25f, 0f);
 
-                    Color col = landedAnyParry ? arcHitFlashColor : arcPrimaryColor;
+                    Color col = landedAnyParry ? arcHitFlashColor : activeArcColor;
                     col.a = Mathf.Lerp(0.95f, 0f, t * t);
                     arcRenderer.color = col;
                 }
@@ -106,7 +121,7 @@ namespace Arixu.Player
         private bool CheckHitsInSwingArc(PlayerController2D owner)
         {
             Vector2 center = GetWorldSwingCenter();
-            Collider2D[] hits = Physics2D.OverlapCircleAll(center, swingRadius);
+            Collider2D[] hits = Physics2D.OverlapCircleAll(center, activeSwingRadius);
             bool hitSomething = false;
 
             for (int i = 0; i < hits.Length; i++)

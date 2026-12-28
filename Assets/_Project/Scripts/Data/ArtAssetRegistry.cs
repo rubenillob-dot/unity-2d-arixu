@@ -32,6 +32,12 @@ namespace Arixu.Data
         public Sprite weaponKettlebell;
         public Sprite weaponWeightPlate;
 
+        [Header("Pluses (Power-Ups) y Drops de Armas")]
+        public Sprite powerUpSuperJump;
+        public Sprite powerUpSpeedBoost;
+        public Sprite powerUpInvisibility;
+        public Sprite weaponDropCrate;
+
         [Header("Jefes Parodia (Estilo Battle Royale)")]
         public Sprite bossAeroBus;
         public Sprite bossStormCore;

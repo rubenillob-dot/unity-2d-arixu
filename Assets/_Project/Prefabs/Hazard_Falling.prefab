@@ -144,7 +144,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Arixu.Gameplay.FallingHazard
   fallSpeed: 4.5
   spinSpeed: 160
-  destroyBelowY: -6.2
+  destroyBelowY: -6.8
   damage: 1
   canBeDestroyedByAttack: 1
   canBeParriedWithSwing: 1

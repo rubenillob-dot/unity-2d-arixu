@@ -13,7 +13,7 @@ namespace Arixu.Core
         [Header("Resolución de referencia")]
         [SerializeField] private float targetAspectWidth = 16f;
         [SerializeField] private float targetAspectHeight = 9f;
-        [SerializeField] private float baseOrthographicSize = 4.4f;
+        [SerializeField] private float baseOrthographicSize = 5.4f;
 
         private Camera cam;
         private int lastScreenWidth;

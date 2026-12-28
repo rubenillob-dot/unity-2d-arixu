@@ -1,17 +1,30 @@
+using System;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
 using TMPro;
 using Arixu.Core;
 using Arixu.Data;
+using Arixu.Gameplay;
 using Arixu.Player;
 
 namespace Arixu.UI
 {
+    [Serializable]
+    public class PowerUpHudSlot
+    {
+        public PowerUpType powerUpType;
+        public GameObject root;
+        public Image iconImage;
+        public Image timerFillBar;
+        public TMP_Text labelText;
+        public TMP_Text timerText;
+    }
+
     /// <summary>
     /// Controla el HUD de GameScene: corazones de vida, nivel actual, puntuación, récord,
-    /// barra de progreso del nivel, indicador de cooldown del ataque BAN y paneles de
-    /// Nivel Completado / Pausa / Game Over.
+    /// barra de progreso del nivel, indicador de cooldown del ataque BAN, pluses temporales activos,
+    /// avisos de nueva arma/power-up y paneles de Nivel Completado / Pausa / Game Over.
     /// </summary>
     public class HUDController : MonoBehaviour
     {
@@ -32,6 +45,13 @@ namespace Arixu.UI
         [SerializeField] private GameObject bossBarRoot;
         [SerializeField] private TMP_Text bossNameText;
         [SerializeField] private Slider bossHealthSlider;
+
+        [Header("Pluses / Power-Ups Activos y Banner de Avisos")]
+        [SerializeField] private List<PowerUpHudSlot> powerUpSlots = new List<PowerUpHudSlot>();
+        [SerializeField] private GameObject announcementBannerRoot;
+        [SerializeField] private TMP_Text announcementBannerText;
+        [SerializeField] private Image announcementBannerBg;
+        [SerializeField] private float announcementDuration = 2.4f;
 
         [Header("Barras de Progreso y Botones HUD")]
         [SerializeField] private Slider levelProgressSlider;
@@ -63,12 +83,16 @@ namespace Arixu.UI
         [SerializeField] private Button gameOverMenuButton;
 
         private bool subscribed;
+        private bool subscribedPowerUps;
         private string currentWeaponName = "MARTILLO BAN";
+        private float announcementTimer;
 
         private void Awake()
         {
             WireButtons();
             HideAllOverlays();
+            HideAllPowerUpSlots();
+            if (announcementBannerRoot != null) announcementBannerRoot.SetActive(false);
         }
 
         private void OnEnable()
@@ -89,9 +113,20 @@ namespace Arixu.UI
 
         private void Update()
         {
+            if (!subscribedPowerUps) TrySubscribePowerUps();
+
             if (GameManager.Instance != null && levelProgressSlider != null)
             {
                 levelProgressSlider.value = GameManager.Instance.GetLevelProgressNormalized();
+            }
+
+            if (announcementTimer > 0f)
+            {
+                announcementTimer -= Time.unscaledDeltaTime;
+                if (announcementTimer <= 0f && announcementBannerRoot != null)
+                {
+                    announcementBannerRoot.SetActive(false);
+                }
             }
         }
 
@@ -178,11 +213,31 @@ namespace Arixu.UI
             gm.OnPauseChanged += UpdatePausePanel;
             gm.OnGameOver += ShowGameOverFallbackPanel;
             gm.OnAttackCooldownChanged += UpdateBanCooldownUI;
+            gm.OnHudAnnouncement += ShowAnnouncementBanner;
             subscribed = true;
+
+            TrySubscribePowerUps();
+        }
+
+        private void TrySubscribePowerUps()
+        {
+            if (subscribedPowerUps || PowerUpManager.Instance == null) return;
+            PowerUpManager.Instance.OnPowerUpActivated += HandlePowerUpActivated;
+            PowerUpManager.Instance.OnPowerUpUpdated += HandlePowerUpUpdated;
+            PowerUpManager.Instance.OnPowerUpExpired += HandlePowerUpExpired;
+            subscribedPowerUps = true;
         }
 
         private void Unsubscribe()
         {
+            if (subscribedPowerUps && PowerUpManager.Instance != null)
+            {
+                PowerUpManager.Instance.OnPowerUpActivated -= HandlePowerUpActivated;
+                PowerUpManager.Instance.OnPowerUpUpdated -= HandlePowerUpUpdated;
+                PowerUpManager.Instance.OnPowerUpExpired -= HandlePowerUpExpired;
+                subscribedPowerUps = false;
+            }
+
             if (!subscribed || GameManager.Instance == null) return;
 
             GameManager gm = GameManager.Instance;
@@ -201,6 +256,7 @@ namespace Arixu.UI
             gm.OnPauseChanged -= UpdatePausePanel;
             gm.OnGameOver -= ShowGameOverFallbackPanel;
             gm.OnAttackCooldownChanged -= UpdateBanCooldownUI;
+            gm.OnHudAnnouncement -= ShowAnnouncementBanner;
             subscribed = false;
         }
 
@@ -332,6 +388,97 @@ namespace Arixu.UI
                     : $"Nivel {displayLevel}";
                 levelText.text = $"NIVEL {displayLevel}/{total} · {title}";
             }
+        }
+
+        private void HideAllPowerUpSlots()
+        {
+            if (powerUpSlots == null) return;
+            for (int i = 0; i < powerUpSlots.Count; i++)
+            {
+                if (powerUpSlots[i] != null && powerUpSlots[i].root != null)
+                {
+                    powerUpSlots[i].root.SetActive(false);
+                }
+            }
+        }
+
+        private PowerUpHudSlot FindPowerUpSlot(PowerUpType type)
+        {
+            if (powerUpSlots == null) return null;
+            for (int i = 0; i < powerUpSlots.Count; i++)
+            {
+                if (powerUpSlots[i] != null && powerUpSlots[i].powerUpType == type)
+                {
+                    return powerUpSlots[i];
+                }
+            }
+            return null;
+        }
+
+        private void HandlePowerUpActivated(PowerUpData data, float duration)
+        {
+            if (data == null) return;
+            PowerUpHudSlot slot = FindPowerUpSlot(data.powerUpType);
+            if (slot == null) return;
+
+            if (slot.root != null) slot.root.SetActive(true);
+            if (slot.iconImage != null)
+            {
+                Sprite icon = data.hudIconSprite != null ? data.hudIconSprite : data.pickupSprite;
+                if (icon != null) slot.iconImage.sprite = icon;
+            }
+            if (slot.labelText != null) slot.labelText.text = data.hudShortLabel;
+            if (slot.timerFillBar != null)
+            {
+                slot.timerFillBar.color = data.accentColor;
+                slot.timerFillBar.fillAmount = 1f;
+            }
+            if (slot.timerText != null) slot.timerText.text = $"{duration:0.0}s";
+        }
+
+        private void HandlePowerUpUpdated(PowerUpData data, float remaining, float duration)
+        {
+            if (data == null) return;
+            PowerUpHudSlot slot = FindPowerUpSlot(data.powerUpType);
+            if (slot == null) return;
+
+            if (slot.root != null && !slot.root.activeSelf) slot.root.SetActive(true);
+            if (slot.timerFillBar != null)
+            {
+                slot.timerFillBar.fillAmount = duration > 0f ? Mathf.Clamp01(remaining / duration) : 0f;
+            }
+            if (slot.timerText != null)
+            {
+                slot.timerText.text = $"{Mathf.Max(0f, remaining):0.0}s";
+            }
+        }
+
+        private void HandlePowerUpExpired(PowerUpData data)
+        {
+            if (data == null) return;
+            PowerUpHudSlot slot = FindPowerUpSlot(data.powerUpType);
+            if (slot != null && slot.root != null)
+            {
+                slot.root.SetActive(false);
+            }
+        }
+
+        private void ShowAnnouncementBanner(string message, Color accentColor)
+        {
+            if (announcementBannerRoot == null || announcementBannerText == null) return;
+
+            announcementBannerRoot.SetActive(true);
+            announcementBannerText.text = message;
+            announcementBannerText.color = Color.white;
+            if (announcementBannerBg != null)
+            {
+                announcementBannerBg.color = new Color(accentColor.r * 0.25f, accentColor.g * 0.25f, accentColor.b * 0.25f, 0.92f);
+            }
+
+            Outline border = announcementBannerRoot.GetComponent<Outline>();
+            if (border != null) border.effectColor = accentColor;
+
+            announcementTimer = announcementDuration;
         }
 
         private void UpdateBanCooldownUI(float normalizedRemaining)

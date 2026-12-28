@@ -119,6 +119,18 @@ namespace Arixu.EditorTools
             registry.weaponWeightPlate = ResolveSlot("Arma Disco Olimpico", incomingPaths, "PH_Weapon_WeightPlate.png",
                 new[] { "disco", "plate", "weight_plate", "disco_gym", "20kg" }, report);
 
+            registry.powerUpSuperJump = ResolveSlot("Power-Up Super Salto", incomingPaths, "PH_PowerUp_SuperJump.png",
+                new[] { "powerup_superjump", "super_salto", "supersalto", "superjump", "salto_extra" }, report);
+
+            registry.powerUpSpeedBoost = ResolveSlot("Power-Up Velocidad Extra", incomingPaths, "PH_PowerUp_SpeedBoost.png",
+                new[] { "powerup_speed", "velocidad", "speed_boost", "speedboost", "turbo", "rayo" }, report);
+
+            registry.powerUpInvisibility = ResolveSlot("Power-Up Invisibilidad", incomingPaths, "PH_PowerUp_Invisibility.png",
+                new[] { "powerup_invisibility", "invisibilidad", "invisibility", "invisible", "fantasma", "ghost" }, report);
+
+            registry.weaponDropCrate = ResolveSlot("Capsula Drop de Arma", incomingPaths, "PH_Pickup_WeaponCrate.png",
+                new[] { "weapon_crate", "caja_arma", "capsula_arma", "weapon_drop", "cofre_arma" }, report);
+
             registry.bossAeroBus = ResolveSlot("Jefe 1 Aero-Bus", incomingPaths, "PH_Boss_AeroBus.png",
                 new[] { "boss_bus", "aerobus", "jefe_bus", "bus_boss", "autobus" }, report);
 
@@ -384,6 +396,7 @@ namespace Arixu.EditorTools
             UpdatePrefabSprite($"{PrefabsFolder}/Hazard_Falling.prefab", registry.fallingHazard);
             UpdatePrefabSprite($"{PrefabsFolder}/Collectible_Coin.prefab", registry.viceBill != null ? registry.viceBill : registry.coin);
             UpdatePrefabSprite($"{PrefabsFolder}/Pickup_Heart.prefab", registry.heartPickup);
+            UpdatePrefabSprite($"{PrefabsFolder}/Pickup_WeaponDrop.prefab", registry.weaponDropCrate);
             UpdatePrefabSprite($"{PrefabsFolder}/Boss_Projectile.prefab", registry.bossProjectile);
 
             UpdateLevelBackground($"{LevelsFolder}/Level_01_DirectoTranquilo.asset", registry.backgroundLevel1);
