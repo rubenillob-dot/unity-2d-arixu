@@ -21,6 +21,7 @@ echo   [7] Compilar y previsualizar avance WebGL aparte (Builds\WebGL)
 echo   [8] Abrir Unity Hub (gestionar licencias y versiones)
 echo   [0] Salir
 echo ============================================================
+set "OPT="
 set /p "OPT=Elige una opcion [0-8]: "
 
 if "%OPT%"=="1" goto OPEN_UNITY
